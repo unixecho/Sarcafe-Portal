@@ -1,27 +1,29 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { warmTargets, WARM_ROUTE_MS, WARM_TOTAL_MS, WARM_SETTLE_MS } from '@/lib/nav/warmup'
-import type { DockPlan } from '@/lib/nav/dock'
+import { usePathname, useRouter } from 'next/navigation'
+import { WARM_PLAN_KEY, WARM_PLAN_WAIT_MS, WARM_ROUTE_MS, WARM_TOTAL_MS, WARM_SETTLE_MS, warmTargetsFromRoots } from '@/lib/nav/warmup'
 
 // "The whole app loads behind the opening screen" (owner, 2026-12-09). While the staff app's opening screen (StaffAppIntro) is
 // playing, this visits every tab of the person's bottom bar once, out of sight, so each tab's page is already in the router's cache
-// (next.config staleTimes) with its streamed fields and its client-side loaders finished. It then returns to the page the app was
-// opened on and lets go of the opening screen: the screen ends only when no `[data-staff-loading]` is left in the page, and this
-// component keeps one there (marked `data-warmup`, so it never counts itself) until the tour is over.
+// (next.config staleTimes) when the screen ends. It then returns to the page the app was opened on and lets go of the opening
+// screen: the screen ends only when no `[data-staff-loading]` is left in the page, and this component keeps one there (marked
+// `data-warmup`, so it never counts itself) until the tour is over.
+//
+// It lives in the ROOT layout, next to the opening screen, because the tabs of an owner or developer are in two layouts (/staff and
+// /owner): a component inside the /staff layout would be removed the moment the tour entered /owner (found 2026-12-09: the screen
+// ended there and the tour then dragged the app back to /staff, showing its skeleton after the intro). The staff layout tells it
+// the person's tabs through <StaffWarmupPlan> (who is signed in is only known there).
 //
 // Rules it keeps:
 //  - Only while the opening screen is live (`.sai[data-live]`): a plain browser tab, a launch that already played, or a tap on
 //    "דלגו" never starts or continues a tour (the person would see pages flicker). A skip mid-tour goes straight back.
 //  - Navigation only (router.replace: no history entries, no writes). Pages are asked for exactly as a tap on the tab would.
-//  - Time-boxed: WARM_ROUTE_MS per tab, WARM_TOTAL_MS overall (below the opening screen's own INTRO_MAX_MS). A slow or failing tab
-//    never holds the app: the screen ends anyway and that tab simply loads when opened, as before.
+//  - Always ends on the page the app opened on, whatever happens, and never holds the app: WARM_ROUTE_MS per tab, WARM_TOTAL_MS
+//    overall (below the opening screen's own INTRO_MAX_MS).
 
 const introLive = () => !!document.querySelector('.sai[data-live]:not([data-out])')
-// A route is ready when nothing in it is still loading: no layout fallback, no page skeleton (aria-busy), no .sk block.
-const routeReady = (path: string) =>
-  window.location.pathname === path && !document.querySelector('[data-staff-loading]:not([data-warmup]), [aria-busy="true"], .sk')
+const loading = () => !!document.querySelector('[data-staff-loading]:not([data-warmup]), [aria-busy="true"], .sk')
 const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
 async function until(test: () => boolean, ms: number) {
@@ -33,37 +35,52 @@ async function until(test: () => boolean, ms: number) {
   return test()
 }
 
-export default function StaffWarmup({ plan }: { plan: DockPlan | null }) {
+export default function StaffWarmup() {
   const router = useRouter()
-  // Rendered in the server's HTML so the opening screen never sees a gap between "layout loaded" and "tour started".
-  const [busy, setBusy] = useState(true)
+  const pathname = usePathname() ?? ''
+  // Rendered in the server's HTML on /staff pages only, so the opening screen never sees a gap between "layout loaded" and "tour".
+  const armed = pathname === '/staff' || pathname.startsWith('/staff/')
+  const [busy, setBusy] = useState(armed)
 
   useEffect(() => {
     let cancelled = false
     const origin = window.location.pathname + window.location.search
-    const targets = warmTargets(plan, window.location.pathname)
-    // Not in the opening screen, or nothing to visit: let go at once.
-    if (!introLive() || targets.length === 0) { setBusy(false); return }
+    const release = () => { if (!cancelled) setBusy(false) }
+    if (!armed) { release(); return }
 
     ;(async () => {
+      await sleep(120) // the opening screen decides in its own effect whether it plays
+      if (!introLive()) return release()
+      // the staff layout says which tabs this person has once it has loaded; a code sign-in has none
+      const planned = await until(() => Array.isArray((window as unknown as Record<string, unknown>)[WARM_PLAN_KEY]), WARM_PLAN_WAIT_MS)
+      const roots = planned ? ((window as unknown as Record<string, string[]>)[WARM_PLAN_KEY] ?? []) : []
+      const targets = warmTargetsFromRoots(roots, window.location.pathname)
+      if (targets.length === 0) return release()
+
       const started = Date.now()
-      let moved = false
-      for (const path of targets) {
-        if (cancelled || !introLive() || Date.now() - started > WARM_TOTAL_MS) break
-        moved = true
-        router.replace(path)
-        await until(() => routeReady(path), Math.min(WARM_ROUTE_MS, WARM_TOTAL_MS - (Date.now() - started)))
-        await sleep(WARM_SETTLE_MS)
+      try {
+        for (const path of targets) {
+          const left = WARM_TOTAL_MS - (Date.now() - started)
+          if (cancelled || !introLive() || left <= 0) break
+          const before = window.location.pathname
+          router.replace(path)
+          // arrived (a tab that redirects elsewhere counts as arrived), then finished loading
+          await until(() => window.location.pathname !== before, Math.min(1500, left))
+          await sleep(WARM_SETTLE_MS)
+          await until(() => !loading(), Math.min(WARM_ROUTE_MS, Math.max(0, WARM_TOTAL_MS - (Date.now() - started))))
+        }
+      } finally {
+        if (window.location.pathname + window.location.search !== origin) {
+          router.replace(origin)
+          await sleep(WARM_SETTLE_MS)
+          await until(() => !loading(), WARM_ROUTE_MS)
+        }
+        release()
       }
-      if (moved) {
-        router.replace(origin)
-        await until(() => routeReady(window.location.pathname), WARM_ROUTE_MS)
-      }
-      if (!cancelled) setBusy(false)
-    })().catch(() => { if (!cancelled) setBusy(false) })
+    })().catch(release)
 
     return () => { cancelled = true }
-    // Once per document: the layout survives client navigation, so a later route change never starts another tour.
+    // Once per document: the root layout survives client navigation, so a later route change never starts another tour.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

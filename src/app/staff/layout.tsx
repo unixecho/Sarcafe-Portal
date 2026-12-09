@@ -12,7 +12,7 @@ import { gateModeFor } from '@/lib/staff/gate-rules'
 import { isDeveloper } from '@/lib/checklists/developer'
 import DockHost from '@/components/glass/DockHost'
 import RouterFreshness from '@/components/app/RouterFreshness'
-import StaffWarmup from '@/components/staff/StaffWarmup'
+import StaffWarmupPlan from '@/components/staff/StaffWarmupPlan'
 import { dockPlanFor } from '@/lib/nav/dock'
 
 export const metadata: Metadata = {
@@ -56,8 +56,8 @@ async function StaffShell({ children }: { children: React.ReactNode }) {
         {/* the dock stays mounted between its tabs (lib/nav/dock.ts); inside the gate, so it never sits on the set-up screen */}
         <DockHost plan={dockPlan} />
         <RouterFreshness />
-        {/* while the opening screen plays, visits each tab once so the whole app is loaded when it ends (components/staff/StaffWarmup.tsx) */}
-        <StaffWarmup plan={dockPlan} />
+        {/* while the opening screen plays, tells the tour in the root layout which tabs to visit (components/staff/StaffWarmup.tsx) */}
+        <StaffWarmupPlan roots={dockPlan?.roots ?? []} />
       </NotificationsGate>
     </ThemedApp>
   )

@@ -3,6 +3,7 @@ import PageTransitions from '@/components/PageTransitions'
 import StandaloneLaunchGuard from '@/components/StandaloneLaunchGuard'
 import IntroGate from '@/components/intro/IntroGate'
 import StaffAppIntro from '@/components/staff/StaffAppIntro'
+import StaffWarmup from '@/components/staff/StaffWarmup'
 import PublicA11yWidget from '@/components/PublicA11yWidget'
 import SkipLink from '@/components/SkipLink'
 import './globals.css'
@@ -73,6 +74,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* The staff app's own opening screen (the jokes while it "works out who you are"). Installed app only, once per
             launch; in the root layout for the same reason as the intro above. components/staff/StaffAppIntro.tsx. */}
         <StaffAppIntro />
+        {/* while it plays, visits each tab once so the whole app is loaded when it ends (see the file) */}
+        <StaffWarmup />
         {/* The shared accessibility widget (github.com/unixecho/a11y-widget)
             — extracted 2026-09-24 from this file's own former in-house build
             (src/components/a11y, src/lib/a11y) once this copy had already

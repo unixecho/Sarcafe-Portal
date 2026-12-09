@@ -1,5 +1,12 @@
 # Sarcafe — cross-agent handoff
 
+## Claude addendum, 2026-12-09 (later): the tour no longer drops out for owners/developers; team message says why there is nobody to send to — pushed to `main`; no migration
+
+- **Owner report (phone, 11:56):** the skeleton still showed after the intro; and "הודעה מהירה לצוות" would not let him send to himself while he is on shift.
+- **Cause 1 (inspected from the code, not reproduced on a phone):** `StaffWarmup` lived in the /staff layout. An owner-developer's tabs include `/owner/*` (another layout), so the tour unmounted itself on entering /owner, the intro ended there, and the leftover `router.replace(origin)` then pulled the app back to /staff behind no overlay (its skeleton showed). **Fix:** `StaffWarmup` now lives in the ROOT layout next to `StaffAppIntro`; the staff layout hands it the tab roots through `StaffWarmupPlan` (window property); it always ends back on the opening page (`finally`) and releases the intro after that.
+- **Cause 2 (by design, docs/SARCAFE_TEAM_MESSAGE.md):** the sender never receives their own message, so with only the sender on the shift there is nobody to send to. The note now says so ("רק את/ה משובץ/ת…") instead of "no workers scheduled". Sending a test to oneself is NOT implemented (owner to decide: allow it for developers only?).
+- **Verification:** `tsc` clean apart from the `a11y-widget` import; `check:notifications-gate` 47/0, `check:intro` 446/0. NOT verified on a phone.
+
 ## Claude addendum, 2026-12-09: the staff app loads every tab behind the opening screen — NOT committed/pushed yet; no migration
 
 - **Owner ask (2026-12-09):** the whole app loads silently in the background while the loading intro plays; when the intro ends the app is loaded and nothing loads afterwards.

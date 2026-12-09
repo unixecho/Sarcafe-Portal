@@ -137,7 +137,7 @@ export default function TeamMessage({ branches }: { branches: { slug: string; na
           {shift ? (
             <div className="gl-field">
               <span className="gl-field__label" id="tm-who"><Users size={14} aria-hidden="true" />מי במשמרת{shifts.length === 1 && <bdi dir="ltr">&nbsp;{shift.start}–{shift.end}</bdi>}</span>
-              {others.length === 0 && <p className="gl-note">אין עובדים משובצים במשמרת הזו.</p>}
+              {others.length === 0 && <p className="gl-note">{shift.people.some((p) => p.self) ? 'רק את/ה משובץ/ת במשמרת הזו, וההודעה לא נשלחת לשולח/ת. אין למי לשלוח.' : 'אין עובדים משובצים במשמרת הזו.'}</p>}
               {others.length === 1 && <p className="gl-note">במשמרת הזו משובץ/ת רק <strong>{others[0]!.name}</strong>{others[0]!.reachable ? ', ולכן ההודעה תישלח אליו/ה.' : ', ועדיין לא הפעיל/ה התראות.'}</p>}
               {several && (
                 <div className="gl-wrap" role="radiogroup" aria-labelledby="tm-who">
