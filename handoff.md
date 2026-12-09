@@ -1,5 +1,11 @@
 # Sarcafe — cross-agent handoff
 
+## Claude addendum, 2026-12-09 (later still): Vercel functions moved to Frankfurt (speed) — pushed to `main`; no migration
+
+- **Owner ask:** optimise the load; is it a server / Vercel premium? **Found (inspected):** the production deployment ran in `iad1` (Washington DC) while Supabase `moiunkugxgsgbdokaxbr` is `eu-central-1` (Frankfurt). Every server render makes several sequential Supabase calls (auth, staff row, gate state, page data), each crossing the Atlantic (~90-100 ms), so a page spent seconds on round trips. **Fix:** `vercel.json` `"regions": ["fra1"]` (free on every plan; a single region is allowed on Hobby). No plan upgrade or server needed.
+- **Not verified:** the new region's effect on a phone (check `regions` of the next deployment shows `fra1`, then time a cold tab); no code path changed.
+- **Next step:** measure a tab again; the remaining cost is the number of sequential database calls per page (`StaffShell`: identity then gate state; each page then loads its own data): parallelising those is the next optimisation if it still feels slow.
+
 ## Claude addendum, 2026-12-09 (later): the tour no longer drops out for owners/developers; team message says why there is nobody to send to — pushed to `main`; no migration
 
 - **Owner report (phone, 11:56):** the skeleton still showed after the intro; and "הודעה מהירה לצוות" would not let him send to himself while he is on shift.
