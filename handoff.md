@@ -1,5 +1,14 @@
 # Sarcafe — cross-agent handoff
 
+## Claude addendum, 2026-12-09: the staff app loads every tab behind the opening screen — NOT committed/pushed yet; no migration
+
+- **Owner ask (2026-12-09):** the whole app loads silently in the background while the loading intro plays; when the intro ends the app is loaded and nothing loads afterwards.
+- **Inspected:** the staff intro (`StaffAppIntro`) already ended when the layout was ready, but each tab (schedule, checklists, profile) still showed its skeleton on first visit, and the router cache kept pages only 3 minutes. Assumed "the app" = the installed staff app (the intro only plays there); the customer site intro (`components/intro/Intro.tsx`) is unchanged.
+- **Built:** `src/components/staff/StaffWarmup.tsx` (mounted in `StaffShell` after `RouterFreshness`) visits every tab root of the person's dock once with `router.replace`, waits per tab until nothing is loading (no `[data-staff-loading]`, `aria-busy`, `.sk`), returns to the page the app opened on, and holds a `data-staff-loading data-warmup` marker until done, so the intro ends only then. Runs only while the intro is live (`.sai[data-live]`); a skip stops it and goes straight back. Caps: 4 s per tab, 10 s total (intro cap is 15 s). Pure rules in `src/lib/nav/warmup.ts`. `next.config.mjs` `staleTimes` dynamic/static 180/300 → 1800 s so the warmed pages stay instant for 30 minutes (writes and >60 s away still refresh via `RouterFreshness`).
+- **Verification:** `tsc` clean apart from the `a11y-widget` import (that package could not be installed in the cloud workspace, 403 on its GitHub tarball); `check:notifications-gate` 47/0; `check:intro` 446/0 (same 446 with my change stashed here; 448 expected on the owner's PC). **NOT verified:** a real installed phone (cold launch: intro length, no page flicker during the tour, a tab opening with no skeleton afterwards), `npm run qa`, the tour with real data. A code-sign-in session has no dock, so no tour.
+- **Known limit:** screens that fetch their own data in the browser after mounting (a few `.sk` blocks) are only warm if the router cache holds their server part; their client fetch still runs when opened. After 30 minutes in the background-free session pages load as before.
+- **Next step:** owner cold-launches the installed app and taps each tab; if the intro feels too long, lower `WARM_TOTAL_MS` in `src/lib/nav/warmup.ts`. Add a unit check for `warmTargets` to the QA unit stage.
+
 ## Claude addendum, 2026-11-27: QA contrast failure fixed; Next 15 → 16 and zod 3 → 4 (every accepted advisory closed) — pushed to `main`; no migration
 
 - **Owner ask (2026-11-27):** fix the failing QA check (the morning GitHub run: `ui.readable`, `"עדכני"` 4:1 crema / 3.98:1 latte, measured with the bell menu open) and do the review's next steps (adopt Next 16 / zod 4, which close the known library advisories).

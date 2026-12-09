@@ -12,6 +12,7 @@ import { gateModeFor } from '@/lib/staff/gate-rules'
 import { isDeveloper } from '@/lib/checklists/developer'
 import DockHost from '@/components/glass/DockHost'
 import RouterFreshness from '@/components/app/RouterFreshness'
+import StaffWarmup from '@/components/staff/StaffWarmup'
 import { dockPlanFor } from '@/lib/nav/dock'
 
 export const metadata: Metadata = {
@@ -43,6 +44,7 @@ async function StaffShell({ children }: { children: React.ReactNode }) {
   // A six-digit-code sign-in (the QR code on the cart) is floor work only and is never stopped by the app set-up: its page
   // offers the Home Screen shortcut, and the schedule behind it needs the app sign-in, which the gate does guard.
   const codeSession = !!me && !(me.via === 'google' && !me.quick)
+  const dockPlan = dockPlanFor(me, 'staff')
   const mode = codeSession ? 'off' : gateModeFor(me ? { role: me.role, badge: isDeveloper(me) ? 'developer' : me.badge, pushGateExempt: state?.exempt } : null)
   return (
     // The person's chosen look (neon until they choose) is drawn by ThemedApp: src/lib/staff/theme.ts, components/app/staff-themes.css.
@@ -52,8 +54,10 @@ async function StaffShell({ children }: { children: React.ReactNode }) {
         <StaffInstallIntro />
         {children}
         {/* the dock stays mounted between its tabs (lib/nav/dock.ts); inside the gate, so it never sits on the set-up screen */}
-        <DockHost plan={dockPlanFor(me, 'staff')} />
+        <DockHost plan={dockPlan} />
         <RouterFreshness />
+        {/* while the opening screen plays, visits each tab once so the whole app is loaded when it ends (components/staff/StaffWarmup.tsx) */}
+        <StaffWarmup plan={dockPlan} />
       </NotificationsGate>
     </ThemedApp>
   )
