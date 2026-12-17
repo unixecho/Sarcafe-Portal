@@ -109,3 +109,19 @@ fails if an owner-only page is offered to anyone else, or if an id is repeated.
 The inner owner pages (schedule, staff, checklists, menu editor…) still use the original header (`OwnerHeader` with the menu). Move them one
 at a time: put the page in `GlassPage`, keep `OwnerHeader` or use the top bar, swap cards to `.gl-surf`, then run `npm run qa`. The dock is on
 the home screens only; extend it to inner pages after checking each page's own bottom bars (checklists, POS) do not collide with it.
+
+## Motion pass (owner, 2026-12-17: nine small interactions from a design reel, all but the liquid heart)
+Each lives in ONE place; a new screen gets it by using the shared piece, not by copying CSS. Every one is feedback or polish, never the
+only signal, and has a reduced-motion version. Test bench while it is on a preview branch: `/motion-lab` (temporary, removed before main).
+| # | Interaction | Where | Rule for new screens |
+|---|---|---|---|
+| 1 | Toggle squash | `src/components/Switch.tsx` + `.sw` in `globals.css` | keep using `<Switch on>` inside your own `role="switch"` button; it widens under a finger, stretches in travel, settles |
+| 2 | Hold to confirm | `src/components/HoldButton.tsx`, used by `ConfirmSheet` | a `ConfirmRequest` with `danger: true` is a HOLD (650 ms; pointer, or Enter / Space held; a screen reader's click confirms at once). Opt out with `hold: false` ONLY for "leave without saving" (it discards a draft, it deletes nothing) |
+| 3 | Magnetic button | `MotionLayer` (mounted in the /owner and /staff layouts) | mouse only; add `data-magnetic` to any button that should lean toward the pointer (primary buttons already do) |
+| 4 | Tap pill glide | glisse's own spring + `GlassDock` lighting the tab at the tap | already in `Seg` and the dock (the thumb travels with a settle); nothing to add |
+| 5 | Skeleton handoff | `glass.css` (`.gl-main:not([aria-busy]) > *`, `.gl-handoff`) | real cards fade up in order after a `loading.tsx` skeleton; give a streamed (Suspense) part `className="gl-handoff"` |
+| 6 | Button to progress | `src/components/ProgressButton.tsx` (`.pbtn`) | for a Save / Send button: `<ProgressButton busy={saving} busyLabel="שומר…" className="sch-btn sch-btn--primary press">label</ProgressButton>`; pass `result="ok" \| "bad"` only when you KNOW (green is only true news) |
+| 7 | Origin-aware pops | `MotionLayer` writes `--ox/--oy`; `.gl-pop` and wide-screen `.sheet-panel` grow from the tap | a phone's bottom sheet still slides up from the edge on purpose; glisse's `<Menu>` already grows from its corner |
+| 8 | Search expand | `.gl-finder` in `glass.css` + `data-has` in `ToolFinder` | the finder is a compact pill that opens to the full row on focus or text |
+| 9 | Velocity tilt | `MotionLayer` writes `--tilt` on `.gl-main .gl-surf` cards in view | up to 3.4° by scroll speed, then settles; no permanent transform on the cards |
+Check: `npm run check:motion-pass` (37 checks).

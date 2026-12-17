@@ -7,6 +7,7 @@ import { Avatar, InlineError, Pill } from '@/components/shifts/ui'
 import { useShifts } from '@/components/shifts/ShiftsProvider'
 import { clashesFor, isActiveSwap, nameOf, swapPendingAssignmentIds } from '@/lib/shifts/view'
 import { formatShiftLabel, hasStarted, isolatedRange, weekStartOf } from '@/lib/shifts/time'
+import ProgressButton from '@/components/ProgressButton'
 
 export type SwapIntent = 'handover' | 'exchange'
 
@@ -243,9 +244,9 @@ export default function SwapSheet({
         <button type="button" className="sch-btn press" style={{ flex: 1 }} onClick={close}>
           ביטול
         </button>
-        <button type="button" className="sch-btn sch-btn--primary press" style={{ flex: 2 }} disabled={!canSubmit || busy || alreadySwapping} onClick={submit}>
-          {busy ? 'שולח…' : !canSubmit ? intent === 'exchange' && targetId ? 'בחרו משמרת בתמורה' : 'בחרו עמית/ה' : intent === 'handover' ? 'שליחת בקשת המסירה' : 'שליחת בקשת ההחלפה'}
-        </button>
+        <ProgressButton busy={busy} busyLabel="שולח…" className="sch-btn sch-btn--primary press" style={{ flex: 2 }} disabled={!canSubmit || alreadySwapping} onClick={submit}>
+          {!canSubmit ? intent === 'exchange' && targetId ? 'בחרו משמרת בתמורה' : 'בחרו עמית/ה' : intent === 'handover' ? 'שליחת בקשת המסירה' : 'שליחת בקשת ההחלפה'}
+        </ProgressButton>
       </div>
     </SheetShell>
   )

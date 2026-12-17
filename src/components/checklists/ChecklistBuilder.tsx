@@ -8,6 +8,7 @@ import { KIND_LABELS, type ChecklistDefinition, type ChecklistKind } from '@/lib
 import { messageOf } from '@/components/staff/types'
 import '@/components/shifts/schedule.css'
 import './checklists.css'
+import ProgressButton from '@/components/ProgressButton'
 
 export type BuilderTemplate = { id: string; kind: ChecklistKind; name: string; version: number; definition: ChecklistDefinition; published_at: string }
 /** Another branch's current forms, offered as a starting point (a new branch starts from the one that works). */
@@ -217,7 +218,7 @@ export default function ChecklistBuilder({ branch, initialKind, templates: initi
         <div className="ck-builder-toolbar">
           <button type="button" className="sch-btn sch-btn--sm press" onClick={startBlank}><FilePlus2 size={16} aria-hidden="true" /> התחלה מטופס ריק</button>
           <button type="button" className="sch-btn sch-btn--sm press" disabled={!dirty} onClick={resetDraft}><RotateCcw size={16} aria-hidden="true" /> שחזור הגרסה שפורסמה</button>
-          <button type="button" className="sch-btn sch-btn--primary press" disabled={!draft || publishing || !dirty} onClick={() => void publish()}><Send size={17} aria-hidden="true" /> {publishing ? 'מפרסם…' : `פרסום ב${branch.name}`}</button>
+          <ProgressButton busy={publishing} busyLabel="מפרסם…" className="sch-btn sch-btn--primary press" disabled={!draft || !dirty} onClick={() => void publish()}><Send size={17} aria-hidden="true" /> {`פרסום ב${branch.name}`}</ProgressButton>
         </div>
         <div className="sch-sub" style={{ width: '100%' }}>
           {selected ? <>גרסה {selected.version} · {dirty ? 'יש שינויים שלא פורסמו' : 'אין שינויים'} · הטיוטה נשמרת בדפדפן עד הפרסום</> : 'אין עדיין טופס לסניף הזה'}

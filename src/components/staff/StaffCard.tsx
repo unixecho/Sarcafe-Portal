@@ -20,6 +20,7 @@ import { messageOf, reasonOf, type BranchOption, type ScheduleMemberRow, type St
 import type { StaffRecords } from '@/lib/staff/records-types'
 import '@/components/shifts/schedule.css'
 import '@/components/staff/staff-card.css'
+import ProgressButton from '@/components/ProgressButton'
 
 // THE EMPLOYEE CARD (owner, 2026-10-17). One person, managed end to end, in a big card that opens ON the page you are on (the list stays
 // behind it, blurred) instead of a small sheet. Six tabs, each one job:
@@ -223,7 +224,7 @@ export default function StaffCard({
   /** Closing with unsaved changes asks first (a tap outside the card, Escape or the X). */
   function requestClose() {
     if (!dirty) return onClose()
-    setConfirm({ title: 'לצאת בלי לשמור?', body: 'עשיתם שינויים בפרטים, בתפקיד או בסניף ועוד לא שמרתם אותם. אם תצאו הם יימחקו.', confirmLabel: 'יציאה בלי לשמור', cancelLabel: 'להישאר', danger: true, onYes: onClose })
+    setConfirm({ title: 'לצאת בלי לשמור?', body: 'עשיתם שינויים בפרטים, בתפקיד או בסניף ועוד לא שמרתם אותם. אם תצאו הם יימחקו.', confirmLabel: 'יציאה בלי לשמור', cancelLabel: 'להישאר', danger: true, hold: false, onYes: onClose })
   }
   function resetForm() {
     const auto = [person.first_name ?? '', person.last_name ?? ''].filter(Boolean).join(' ')
@@ -614,7 +615,7 @@ export default function StaffCard({
           <div className="sc-savebar" role="region" aria-label="שינויים שלא נשמרו">
             <span className="sc-savebar__text"><AlertTriangle size={17} aria-hidden="true" />יש שינויים שלא נשמרו</span>
             <button type="button" className="sch-btn press" disabled={saving} onClick={resetForm}>ביטול</button>
-            <button type="button" className="sch-btn sch-btn--primary press" disabled={saving} onClick={() => void save()}>{saving ? 'שומר…' : 'שמירה'}</button>
+            <ProgressButton busy={saving} busyLabel="שומר…" className="sch-btn sch-btn--primary press" onClick={() => void save()}>שמירה</ProgressButton>
           </div>
         )}
       </SheetShell>

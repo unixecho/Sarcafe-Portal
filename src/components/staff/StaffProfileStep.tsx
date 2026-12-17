@@ -6,6 +6,7 @@ import { messageOf } from '@/components/staff/types'
 import { haptic } from '@/lib/haptics'
 import { STAFF_AVATARS } from '@/lib/staff/avatar'
 import { NAME_MAX, normalizePhone, suggestEmoji } from '@/lib/staff/profile'
+import ProgressButton from '@/components/ProgressButton'
 
 // The wizard's "my details" step: name, phone and avatar emoji. It opens filled in with what the owner typed and an emoji
 // already suggested, so "המשך" alone is enough; "דילוג" keeps everything as it is. Saves through PATCH /api/staff/profile,
@@ -61,7 +62,7 @@ export default function StaffProfileStep({ firstName, lastName, emoji: initialEm
       {error && <InlineError>{error}</InlineError>}
       <div className="ob-actions">
         <button type="button" className="sch-btn press" disabled={busy} onClick={onDone}>דילוג</button>
-        <button type="submit" className="sch-btn sch-btn--primary press" style={{ flex: 1 }} disabled={busy || !first.trim() || phoneBad}>{busy ? 'שומר…' : 'שמירה והמשך'}</button>
+        <ProgressButton type="submit" busy={busy} busyLabel="שומר…" className="sch-btn sch-btn--primary press" style={{ flex: 1 }} disabled={!first.trim() || phoneBad}>שמירה והמשך</ProgressButton>
       </div>
     </form>
   )

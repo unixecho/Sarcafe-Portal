@@ -5,6 +5,7 @@ import ConfirmSheet, { type ConfirmRequest } from '@/components/ConfirmSheet'
 import { useShifts } from '@/components/shifts/ShiftsProvider'
 import { EMPTY_DRAFT, draftChanges, pruneDraft, rosterWithDraft, validateSettings, withDraft, type DraftState, type EditableSettings, type MemberPatch } from '@/lib/shifts/draft'
 import type { ScheduleStaffRow, ShiftSettings } from '@/lib/shifts/types'
+import ProgressButton from '@/components/ProgressButton'
 
 // The settings draft: every control on the settings screen edits THIS, in the
 // browser, and nothing is sent until Save. It lives above the tabs (so switching
@@ -190,14 +191,14 @@ export function SettingsSaveBar() {
           className="sch-btn press"
           disabled={saving}
           onClick={() =>
-            setConfirm({ title: 'לבטל את כל השינויים?', body: 'ההגדרות יחזרו למה שנשמר עד עכשיו.', confirmLabel: 'ביטול השינויים', cancelLabel: 'להמשיך לערוך', danger: true })
+            setConfirm({ title: 'לבטל את כל השינויים?', body: 'ההגדרות יחזרו למה שנשמר עד עכשיו.', confirmLabel: 'ביטול השינויים', cancelLabel: 'להמשיך לערוך', danger: true, hold: false })
           }
         >
           ביטול
         </button>
-        <button type="button" className="sch-btn sch-btn--primary press" disabled={saving} onClick={() => void save()}>
-          {saving ? 'שומר…' : 'שמירה'}
-        </button>
+        <ProgressButton busy={saving} busyLabel="שומר…" className="sch-btn sch-btn--primary press" onClick={() => void save()}>
+          שמירה
+        </ProgressButton>
       </div>
       <ConfirmSheet
         request={confirm}

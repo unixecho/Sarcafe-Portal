@@ -7,6 +7,7 @@ import { InlineError, Pill } from '@/components/shifts/ui'
 import { useShifts } from '@/components/shifts/ShiftsProvider'
 import { clashesFor, exchangeOffers, nameOf } from '@/lib/shifts/view'
 import { formatShiftLabel, isolatedRange, weekStartOf } from '@/lib/shifts/time'
+import ProgressButton from '@/components/ProgressButton'
 
 type Mode = 'take' | 'exchange'
 
@@ -142,9 +143,9 @@ export default function TakeSheet({ open, onClose, assignmentId, onDone }: { ope
         <button type="button" className="sch-btn press" style={{ flex: 1 }} onClick={close}>
           ביטול
         </button>
-        <button type="button" className="sch-btn sch-btn--primary press" style={{ flex: 2 }} disabled={!canSubmit} onClick={submit}>
-          {busy ? 'שולח…' : mode === 'exchange' && !offered ? 'בחרו משמרת בתמורה' : mode === 'take' ? `שליחת בקשה ל${holder}` : 'שליחת בקשת ההחלפה'}
-        </button>
+        <ProgressButton busy={busy} busyLabel="שולח…" className="sch-btn sch-btn--primary press" style={{ flex: 2 }} disabled={!canSubmit} onClick={submit}>
+          {mode === 'exchange' && !offered ? 'בחרו משמרת בתמורה' : mode === 'take' ? `שליחת בקשה ל${holder}` : 'שליחת בקשת ההחלפה'}
+        </ProgressButton>
       </div>
     </SheetShell>
   )

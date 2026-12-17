@@ -5,6 +5,7 @@ import { X } from 'lucide-react'
 import SheetShell from '@/components/SheetShell'
 import { InlineError } from '@/components/shifts/ui'
 import '@/components/shifts/schedule.css'
+import ProgressButton from '@/components/ProgressButton'
 
 // The one way to fix a missing or wrong field WITHOUT leaving the screen you are on (owner, 2026-10-17: no redundant redirections, they
 // make the app feel sluggish). A small dialog with only the field(s) that are needed, a save button, and the answer in place. `onSave`
@@ -64,7 +65,7 @@ export default function FieldSheet({ open, title, lead, onClose, onSave, saveLab
         {!hideSave && (
           <div className="sch-sheet__foot">
             <button type="button" className="sch-btn press" style={{ flex: 1 }} onClick={close}>ביטול</button>
-            <button type="submit" className="sch-btn sch-btn--primary press" style={{ flex: 2 }} disabled={busy}>{busy ? 'שומר…' : saveLabel}</button>
+            <ProgressButton type="submit" busy={busy} busyLabel="שומר…" className="sch-btn sch-btn--primary press" style={{ flex: 2 }}>{saveLabel}</ProgressButton>
           </div>
         )}
       </form>

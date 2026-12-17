@@ -12,6 +12,7 @@ import { gateModeFor } from '@/lib/staff/gate-rules'
 import { isDeveloper } from '@/lib/checklists/developer'
 import DockHost from '@/components/glass/DockHost'
 import RouterFreshness from '@/components/app/RouterFreshness'
+import MotionLayer from '@/components/app/MotionLayer'
 import { dockPlanFor } from '@/lib/nav/dock'
 
 export const metadata: Metadata = {
@@ -54,6 +55,7 @@ async function StaffShell({ children }: { children: React.ReactNode }) {
         {/* the dock stays mounted between its tabs (lib/nav/dock.ts); inside the gate, so it never sits on the set-up screen */}
         <DockHost plan={dockPlanFor(me, 'staff')} />
         <RouterFreshness />
+        <MotionLayer />
       </NotificationsGate>
     </ThemedApp>
   )

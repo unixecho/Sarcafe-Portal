@@ -30,6 +30,7 @@ import {
 } from '@/lib/shifts/day-fill'
 import { reachOf, reachText } from '@/lib/shifts/reach'
 import type { ShiftsDB } from '@/lib/shifts/types'
+import ProgressButton from '@/components/ProgressButton'
 
 // "שיבוץ היום" — the guided way to fill a day, for someone who just wants to put names on shifts.
 // Open a day → the first empty shift is already selected and the sheet asks "who works here?" →
@@ -274,7 +275,7 @@ export default function DayFillSheet({
       body: `השיבוצים שבחרתם ל${dayWord} עוד לא נשמרו. כדי לשמור, לחצו "אישור" בסיכום היום.`,
       confirmLabel: 'יציאה בלי לשמור',
       cancelLabel: 'חזרה לשיבוץ',
-      danger: true,
+      danger: true, hold: false,
       onYes: onClose,
     })
   }
@@ -556,9 +557,9 @@ export default function DayFillSheet({
             שמירה ויציאה
           </button>
         )}
-        <button type="button" className="sch-btn sch-btn--primary press" style={{ flex: 1 }} disabled={saving} onClick={() => void saveDay('next')}>
-          {saving ? 'שומר…' : nextWord ? (dirty ? `אישור ומעבר ל${nextWord}` : `מעבר ל${nextWord}`) : dirty ? 'אישור וסיום השבוע' : 'סיום'}
-        </button>
+        <ProgressButton busy={saving} busyLabel="שומר…" className="sch-btn sch-btn--primary press" style={{ flex: 1 }} onClick={() => void saveDay('next')}>
+          {nextWord ? (dirty ? `אישור ומעבר ל${nextWord}` : `מעבר ל${nextWord}`) : dirty ? 'אישור וסיום השבוע' : 'סיום'}
+        </ProgressButton>
       </>
     )
   } else if (phase === 'done') {

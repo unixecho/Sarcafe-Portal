@@ -3,6 +3,7 @@
 import { useId, type CSSProperties } from 'react'
 import { Check } from 'lucide-react'
 import SheetShell from '@/components/SheetShell'
+import ProgressButton from '@/components/ProgressButton'
 
 export type ReviewLine = { key: string; label: string; qty: number; unitPrice: number; notes?: string | null }
 
@@ -93,10 +94,10 @@ export default function OrderReviewSheet({
         <button type="button" className="press" onClick={onClose} disabled={submitting} style={secondaryBtnStyle}>
           חזרה לעריכה
         </button>
-        <button type="button" className="press" onClick={onConfirm} disabled={submitting} style={{ ...primaryBtnStyle, opacity: submitting ? 0.6 : 1 }}>
+        <ProgressButton busy={submitting} busyLabel="שולח…" className="press" onClick={onConfirm} style={primaryBtnStyle}>
           <Check size={17} strokeWidth={2.5} aria-hidden="true" />
-          {submitting ? 'שולח…' : 'אישור ושליחה למטבח'}
-        </button>
+          אישור ושליחה למטבח
+        </ProgressButton>
       </div>
     </SheetShell>
   )

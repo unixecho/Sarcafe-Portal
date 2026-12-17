@@ -150,7 +150,9 @@ button.gl-surf, a.gl-surf { border: 0; font: inherit; text-align: start; cursor:
 .gl-surf--bad { background-color: color-mix(in srgb, var(--gl-bad) 14%, var(--gl-surf-strong)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gl-bad) 50%, transparent), 0 6px 22px rgb(0 0 0 / 0.2); }
 /* the same surface as the account menu, for popovers that are not opened from an icon (search results, toasts) */
 .gl-pop { background: var(--lg-surface); -webkit-backdrop-filter: blur(22px) saturate(1.9); backdrop-filter: blur(22px) saturate(1.9); border-radius: 20px;
-  box-shadow: inset 0 0 0 0.5px var(--lg-surface-edge), 0 12px 40px var(--lg-shadow); color: var(--lg-foreground); padding: 6px; animation: gl-pop-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both; transform-origin: top center; }
+  box-shadow: inset 0 0 0 0.5px var(--lg-surface-edge), 0 12px 40px var(--lg-shadow); color: var(--lg-foreground); padding: 6px; animation: gl-pop-from 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; transform-origin: var(--ox, 50%) var(--oy, 0%); }
+/* the pop grows from where the tap was (MotionLayer writes --ox / --oy; without them it grows from its top edge, as before) */
+@keyframes gl-pop-from { from { opacity: 0; transform: scale(0.9); } }
 @keyframes gl-pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.97); } }
 .gl-label { justify-self: start; display: inline-block; margin: 0; padding: 4px 12px; border-radius: 99px; background: color-mix(in srgb, var(--bg) 72%, transparent);
   font-size: 0.76rem; letter-spacing: 0.03em; color: var(--text-dim); font-weight: 700; }
@@ -259,7 +261,11 @@ button.gl-surf, a.gl-surf { border: 0; font: inherit; text-align: start; cursor:
 
 /* ── tool finder ──────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .gl-finder { position: relative; scroll-margin-top: 84px; }
-.gl-finder .lg-input { max-width: none; }
+/* search expand (owner, 2026-12-17): at rest the field is a compact pill; focus (or text in it) opens it to the full row, growing from its
+   start edge, and the results pop grows from where it was tapped. A short curve with no overshoot, so it never pokes past the edge. */
+.gl-finder .lg-input { max-width: none; width: min(100%, 176px); transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s; }
+.gl-finder:focus-within .lg-input, .gl-finder[data-has] .lg-input { width: 100%; }
+@media (prefers-reduced-motion: reduce) { .gl-finder .lg-input { transition: none; } }
 .gl-finder__pop { position: absolute; inset-inline: 0; top: calc(100% + 8px); z-index: 40; max-height: min(72dvh, 520px); overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 2px; align-content: start; }
 .gl-finder__row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; }
 .gl-finder__label { display: inline-flex; align-items: center; gap: 4px; font-size: 0.72rem; font-weight: 700; color: var(--lg-muted); margin-inline-end: 2px; }
@@ -317,7 +323,7 @@ html[data-task] :is(.gl-dock, .gl-dock-spacer) { display: none; }
 .native-app .gl-page .app-section__heading h2 { display: inline-block; padding: 4px 12px; border-radius: 99px; background: color-mix(in srgb, var(--bg) 72%, transparent); }
 .native-app .gl-page :is(.app-welcome, .lens-greeting) { padding: 12px 16px; border-radius: 22px; background: color-mix(in srgb, var(--bg) 58%, transparent); }
 
-@media (prefers-reduced-motion: reduce) { .gl-pop, .gl-toast { animation: none; } .gl-chip, .gl-tool { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .gl-pop, .gl-toast, .gl-main:not([aria-busy]) > *, .gl-handoff { animation: none; } .gl-chip, .gl-tool { transition: none; } }
 
 /* ── skeletons on glass (the app's .sk shimmer, globals.css, tinted for a photo backdrop) ─────────────────────────────── */
 .gl-page .sk { background: color-mix(in srgb, var(--text) 13%, transparent); border-radius: 14px; }
@@ -393,3 +399,16 @@ html[data-dock] .gl-savebar { bottom: calc(max(10px, calc(env(safe-area-inset-bo
 .ki-manual { width: 100%; text-align: start; display: grid; gap: 10px; }
 .ki-manual summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; min-height: 44px; display: flex; align-items: center; }
 .ki-cmd { margin: 0; padding: 12px; border-radius: 12px; background: var(--bg); color: var(--text); font-size: 0.74rem; line-height: 1.6; white-space: pre-wrap; word-break: break-all; box-shadow: inset 0 0 0 1px var(--line-strong); }
+
+/* ── skeleton handoff (owner, 2026-12-17) ────────────────────────────────────────────────────────────────────────────────
+   A loading screen (aria-busy) is replaced by the real page; its cards fade up into the places the shimmering blocks held, one after
+   another, instead of popping in. Only the content: the top bar, backdrop and dock are the same on both sides and stay still.
+   A part that streams in behind <Suspense> (the live numbers, the shift card) gets .gl-handoff for the same reason.
+   "backwards" fill: nothing is held afterwards, so a card's own transforms (the velocity tilt) are never overridden. */
+.gl-main:not([aria-busy]) > *, .gl-handoff { animation: gl-handoff 0.34s var(--ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards; }
+.gl-main:not([aria-busy]) > *:nth-child(2) { animation-delay: 0.04s; }
+.gl-main:not([aria-busy]) > *:nth-child(3) { animation-delay: 0.08s; }
+.gl-main:not([aria-busy]) > *:nth-child(4) { animation-delay: 0.12s; }
+.gl-main:not([aria-busy]) > *:nth-child(5) { animation-delay: 0.16s; }
+.gl-main:not([aria-busy]) > *:nth-child(n+6) { animation-delay: 0.2s; }
+@keyframes gl-handoff { from { opacity: 0; transform: translateY(8px); } }

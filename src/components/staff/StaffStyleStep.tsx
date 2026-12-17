@@ -7,6 +7,7 @@ import ThemePicker from '@/components/staff/ThemePicker'
 import { haptic } from '@/lib/haptics'
 import { DEFAULT_THEME, type StaffTheme } from '@/lib/staff/theme'
 import { saveTheme } from '@/lib/staff/theme-client'
+import ProgressButton from '@/components/ProgressButton'
 
 // The wizard's "style" step (owner, 2026-10-17): five looks, tried on the real screen as they are tapped. "שמירה והמשך" keeps the one
 // shown; "דילוג" leaves the default and the home asks again later. It is never a dead end: a failed save still lets the person go on.
@@ -37,7 +38,7 @@ export default function StaffStyleStep({ initial, onDone }: { initial: StaffThem
       {error && <InlineError>{error}</InlineError>}
       <div className="ob-actions">
         <button type="button" className="sch-btn press" disabled={busy} onClick={onDone}>דילוג</button>
-        <button type="button" className="sch-btn sch-btn--primary press" style={{ flex: 1 }} disabled={busy} onClick={() => void keep()}>{busy ? 'שומר…' : 'שמירה והמשך'}</button>
+        <ProgressButton busy={busy} busyLabel="שומר…" className="sch-btn sch-btn--primary press" style={{ flex: 1 }} onClick={() => void keep()}>שמירה והמשך</ProgressButton>
       </div>
     </section>
   )

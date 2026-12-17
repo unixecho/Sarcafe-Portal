@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef } from 'react'
 import ModalPortal from '@/components/ModalPortal'
 import { useSheetExit } from '@/lib/useSheetExit'
+import HoldButton from '@/components/HoldButton'
 
 export type ConfirmRequest = {
   title: string
@@ -10,6 +11,9 @@ export type ConfirmRequest = {
   confirmLabel: string
   cancelLabel?: string
   danger?: boolean
+  /** Press-and-hold to confirm (docs/SARCAFE_GLASS_UI.md, "Motion pass"). Default: the same as `danger`. Set `false` on a danger confirm
+   *  that only discards unsaved work ("leave without saving"), where a hold would make leaving a sheet tedious. */
+  hold?: boolean
 }
 
 type ConfirmSheetProps = {
@@ -54,6 +58,8 @@ export default function ConfirmSheet({ request, onConfirm, onCancel }: ConfirmSh
 
   if (!rendered || !shown) return null
 
+  const confirmStyle = { width: '100%', minHeight: 'var(--tap-min)', borderRadius: 14, border: 'none', fontWeight: 700, fontSize: '0.95rem', cursor: 'pointer' } as const
+
   return (
     <ModalPortal>
       <div className={`sheet-scrim${closing ? ' sheet-scrim--closing' : ''}`} onClick={onCancel}>
@@ -80,26 +86,25 @@ export default function ConfirmSheet({ request, onConfirm, onCancel }: ConfirmSh
             {shown.body && (
               <p style={{ margin: '8px 0 0', color: 'var(--text-dim)', fontSize: '0.9rem', whiteSpace: 'pre-line' }}>{shown.body}</p>
             )}
-            <button
-              ref={confirmRef}
-              type="button"
-              className="press"
-              onClick={onConfirm}
-              style={{
-                marginTop: 16,
-                width: '100%',
-                minHeight: 'var(--tap-min)',
-                borderRadius: 14,
-                border: 'none',
-                fontWeight: 700,
-                fontSize: '0.95rem',
-                cursor: 'pointer',
-                color: shown.danger ? 'var(--danger)' : 'var(--bg)',
-                background: shown.danger ? 'transparent' : 'var(--neon)',
-              }}
-            >
-              {shown.confirmLabel}
-            </button>
+            {(shown.hold ?? shown.danger) ? (
+              <HoldButton
+                buttonRef={confirmRef}
+                onConfirm={onConfirm}
+                style={{ ...confirmStyle, marginTop: 16, color: 'var(--danger)', background: 'transparent', boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--danger) 55%, transparent)' }}
+              >
+                {shown.confirmLabel}
+              </HoldButton>
+            ) : (
+              <button
+                ref={confirmRef}
+                type="button"
+                className="press"
+                onClick={onConfirm}
+                style={{ ...confirmStyle, marginTop: 16, color: shown.danger ? 'var(--danger)' : 'var(--bg)', background: shown.danger ? 'transparent' : 'var(--neon)' }}
+              >
+                {shown.confirmLabel}
+              </button>
+            )}
           </div>
           <button
             type="button"

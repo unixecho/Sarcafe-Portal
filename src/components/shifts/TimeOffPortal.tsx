@@ -10,6 +10,7 @@ import { blocksLeftText, canAdd, chooseKind, countWanted, daysOffLeftText, leftO
 import { formatDateLabel, requestsOpen, weekDates, weekdayLongLabel } from '@/lib/shifts/time'
 import { isLiveTimeOff, TIME_OFF_KINDS } from '@/lib/shifts/time-off'
 import type { TimeOffEntry, TimeOffKind } from '@/lib/shifts/types'
+import ProgressButton from '@/components/ProgressButton'
 
 // The three things a person can ask for on a day, in the owner's words (2026-10-16).
 const CHOICES: Record<TimeOffKind, { label: string; short: string }> = {
@@ -226,9 +227,9 @@ export default function TimeOffPortal({ target }: { target: string }) {
       </label>
 
       {error && <InlineError>{error}</InlineError>}
-      <button type="button" className="sch-btn sch-btn--primary press" disabled={saving || !dirty} onClick={submit}>
-        {saving ? 'שולח…' : dirty ? 'שליחת האילוצים' : 'הכול נשלח'}
-      </button>
+      <ProgressButton busy={saving} busyLabel="שולח…" className="sch-btn sch-btn--primary press" disabled={!dirty} onClick={submit}>
+        {dirty ? 'שליחת האילוצים' : 'הכול נשלח'}
+      </ProgressButton>
     </section>
   )
 }

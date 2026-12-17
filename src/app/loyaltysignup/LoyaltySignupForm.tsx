@@ -5,6 +5,7 @@ import PublicBackdrop from '@/components/PublicBackdrop'
 import { COPY, type LoyaltyCopy } from '@/lib/loyalty/copy'
 import { LOYALTY_LANGS, isEmail, isMobilePhone, normalizePhone, type LoyaltyLang } from '@/lib/loyalty/signup-shared'
 import './loyaltysignup.css'
+import ProgressButton from '@/components/ProgressButton'
 
 // The public loyalty-club sign-up (the page at /loyaltysignup). One form in three languages; the words are lib/loyalty/copy.ts and
 // the server picks the legal version ids from `lang`, so what is on screen is what is recorded. Nothing is kept in the browser
@@ -232,9 +233,9 @@ export default function LoyaltySignupForm({ initialLang, token }: { initialLang:
                 </div>
               ) : null}
 
-              <button type="submit" className="ls-submit" disabled={status === 'sending'} aria-busy={status === 'sending'}>
-                {status === 'sending' ? t.sending : t.submit}
-              </button>
+              <ProgressButton type="submit" className="ls-submit" busy={status === 'sending'} busyLabel={t.sending}>
+                {t.submit}
+              </ProgressButton>
             </form>
 
             <div className="ls-legal">

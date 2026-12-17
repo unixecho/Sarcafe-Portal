@@ -93,7 +93,7 @@ export default function ToolFinder({ placeholder = 'חיפוש כלי…' }: { p
 
   let lastSection = ''
   return (
-    <div className="gl-finder" id={FINDER_ID} ref={wrap} onBlur={onBlur}>
+    <div className="gl-finder" id={FINDER_ID} ref={wrap} onBlur={onBlur} data-has={q ? '' : undefined}>
       <SearchField
         ref={input}
         id={`${uid}-input`}

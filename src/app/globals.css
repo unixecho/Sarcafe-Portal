@@ -2203,3 +2203,100 @@ html[dir='ltr'][data-nav='back'] .page-enter {
     opacity: 1;
   }
 }
+
+/* ==========================================================================
+   Motion pass (owner, 2026-12-17) — nine small interactions, each in one place.
+   1 toggle squash (.sw)        2 hold to confirm (.hold)      3 magnetic button ([data-magnetic])
+   4 tap pill glide (glass.css) 5 skeleton handoff (.gl-handoff) 6 button to progress (.pbtn)
+   7 origin-aware popovers ([data-origin]) 8 search expand (.gl-sx) 9 velocity tilt (.gl-tilt)
+   Every one is feedback or polish, never the only signal, and each has a reduced-motion version at the end of its block.
+   ========================================================================== */
+
+/* ── 1 · toggle squash ────────────────────────────────────────────────────
+   The track and knob geometry (formerly inline in Switch.tsx):
+   · direction: ltr is forced regardless of the page's dir — the knob's travel is a physical translateX. Under dir="rtl" (the whole
+     app) a flex child rests at the RIGHT edge, and the "on" shift would push an already flush-right knob past the track's edge.
+   · WCAG 1.4.11 wants 3:1 on the knob's own edge: plain #fff on the on-state --neon track measures 2.59:1, so the knob has a hard 2px
+     ring in --bg (7.35:1 against --neon, ~19:1 against the white fill). A hard border, not a blur shadow: a soft shadow has no single
+     edge colour to measure. In the OFF state the white fill (15.8:1 on --bg-elev-2) plus the --line-interactive track border carry it.
+   · border-box keeps that ring INSIDE the knob's width so the travel stays exact: the track's content box is 34px (42 − 2×1 border −
+     2×3 padding), the knob is --sw-w wide, so "on" is translateX(34px − --sw-w) and the knob's far edge stays flush whatever its width. */
+@property --sw-w { syntax: '<length>'; inherits: false; initial-value: 18px; }
+.sw { display: inline-flex; width: 42px; height: 26px; border-radius: 999px; padding: 3px; box-sizing: border-box; direction: ltr; flex: none;
+  background: var(--bg-elev-2); border: 1px solid var(--line-interactive); transition: background 0.18s var(--ease), border-color 0.18s var(--ease); }
+.sw[data-on='true'] { background: var(--neon); border-color: var(--neon); }
+.sw-knob { --sw-w: 18px; width: var(--sw-w); height: 18px; border-radius: 999px; background: #fff; border: 2px solid var(--bg); box-sizing: border-box;
+  transform: translateX(0); transition: transform 0.34s var(--spring), --sw-w 0.16s var(--ease); }
+.sw[data-on='true'] .sw-knob { transform: translateX(calc(34px - var(--sw-w))); }
+/* under a finger or a mouse button the knob widens, like a physical switch being pressed (the caller's button is the :active element) */
+:is(button, label, [role='switch']):active > .sw > .sw-knob, :is(button, label, [role='switch']):active .sw > .sw-knob { --sw-w: 24px; }
+.sw[data-pop='a'] .sw-knob { animation: sw-squash-a 0.42s var(--ease); }
+.sw[data-pop='b'] .sw-knob { animation: sw-squash-b 0.42s var(--ease); }
+@keyframes sw-squash-a { 0% { --sw-w: 24px; } 38% { --sw-w: 29px; } 100% { --sw-w: 18px; } }
+@keyframes sw-squash-b { 0% { --sw-w: 24px; } 38% { --sw-w: 29px; } 100% { --sw-w: 18px; } }
+@media (prefers-reduced-motion: reduce) {
+  .sw-knob { transition: transform 0.12s linear; }
+  .sw[data-pop] .sw-knob { animation: none; }
+  :is(button, label, [role='switch']):active .sw > .sw-knob { --sw-w: 18px; }
+}
+
+/* ── 2 · hold to confirm ──────────────────────────────────────────────────
+   A destructive confirm button fills while it is held and fires when full; letting go early drains it back and nothing happens. */
+.hold { position: relative; overflow: hidden; isolation: isolate; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.hold::before { content: ''; position: absolute; inset: 0; z-index: -1; transform-origin: right center; transform: scaleX(var(--hold, 0));
+  background: color-mix(in srgb, var(--danger) 34%, transparent); transition: transform 0.3s var(--ease); }
+.hold.is-holding::before { transition: none; }
+.hold.is-holding { animation: hold-shake 0.09s linear infinite; }
+.hold.is-done::before { transform: scaleX(1); background: var(--danger); transition: none; }
+.hold.is-done { color: var(--bg) !important; }
+.hold__hint { display: block; font-size: 0.74rem; font-weight: 500; opacity: 0.85; margin-top: 2px; }
+@keyframes hold-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(0.6px); } 75% { transform: translateX(-0.6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .hold.is-holding { animation: none; }
+  .hold::before, .hold.is-done::before { transition: none; }
+}
+
+/* ── 6 · button to progress ───────────────────────────────────────────────
+   The label turns into a ring while the work runs, a bar crawls along the bottom edge (eases toward 85 %, never claims to be done), and
+   the answer shows in the same place: ✓ on --ok, ✕ on --danger, then the label returns. The button's size never changes. */
+.pbtn { position: relative; overflow: hidden; isolation: isolate; transition: background-color 0.22s var(--ease), color 0.22s var(--ease), border-color 0.22s var(--ease); }
+.pbtn__label { display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: opacity 0.16s ease, transform 0.22s var(--ease); }
+.pbtn__live { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.pbtn[data-state='busy'] .pbtn__label, .pbtn[data-state='ok'] .pbtn__label, .pbtn[data-state='bad'] .pbtn__label { opacity: 0; transform: scale(0.88); }
+.pbtn::after { content: ''; position: absolute; inset-inline: 0; bottom: 0; height: 3px; background: currentColor; opacity: 0; transform: scaleX(0); transform-origin: right center; z-index: -1; transition: opacity 0.2s; }
+.pbtn[data-state='busy']::after { opacity: 0.45; transform: scaleX(0.85); transition: transform 2.6s cubic-bezier(0.1, 0.75, 0.2, 1), opacity 0.2s; }
+.pbtn__ring { animation: pbtn-spin 0.8s linear infinite; stroke: currentColor; }
+.pbtn__ring circle { stroke-dasharray: 38 60; }
+.pbtn__tick { stroke: currentColor; animation: pbtn-pop 0.32s var(--spring) both; }
+.pbtn__tick path { stroke-dasharray: 30; animation: pbtn-draw 0.34s var(--ease) 0.06s both; }
+.pbtn[data-state='ok'] { background: var(--ok) !important; border-color: transparent !important; color: #0e1a12 !important; }
+.pbtn[data-state='bad'] { background: var(--danger) !important; border-color: transparent !important; color: #2a0606 !important; animation: pbtn-shake 0.36s var(--ease); }
+:is([data-staff-theme='crema'], [data-staff-theme='latte']) .pbtn:is([data-state='ok'], [data-state='bad']) { color: #fff !important; } /* the light looks' --ok / --danger are dark fills (the pills do the same) */
+@keyframes pbtn-spin { to { transform: rotate(360deg); } }
+@keyframes pbtn-pop { from { transform: scale(0.4); opacity: 0; } }
+@keyframes pbtn-draw { from { stroke-dashoffset: 30; } to { stroke-dashoffset: 0; } }
+@keyframes pbtn-shake { 20% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 80% { transform: translateX(-2px); } }
+@media (prefers-reduced-motion: reduce) {
+  .pbtn__ring { animation-duration: 1.6s; }
+  .pbtn__tick, .pbtn__tick path, .pbtn[data-state='bad'] { animation: none; }
+  .pbtn[data-state='busy']::after { transition: none; transform: scaleX(0.5); }
+}
+
+/* ── 3 · magnetic button ──────────────────────────────────────────────────
+   MotionLayer writes --mx / --my while a MOUSE is near the button. The individual `translate` property is used (not `transform`) so it
+   never fights .press:active's scale. */
+[data-mag] { translate: var(--mx, 0) var(--my, 0); transition: translate 0.18s var(--ease); }
+
+/* ── 7 · origin-aware pops ────────────────────────────────────────────────
+   MotionLayer writes --ox / --oy (the tap's position inside the pop) right as it opens. A wide-screen dialog and a popover grow from
+   that point; a phone's bottom sheet keeps sliding up from the edge, which is what a phone user expects of a sheet. */
+@media (min-width: 720px) {
+  .sheet-panel { transform-origin: var(--ox, 50%) var(--oy, 50%); animation: origin-in 0.28s var(--ease); }
+  @keyframes origin-in { from { opacity: 0; transform: scale(0.86); } to { opacity: 1; transform: none; } }
+}
+
+/* ── 9 · velocity tilt ────────────────────────────────────────────────────
+   MotionLayer writes --tilt on the glass cards in view while the page scrolls (a few degrees, in proportion to the speed). */
+.gl-tilt { transition: transform 0.45s var(--ease); }
+.gl-tilt[style*='--tilt'] { transform: perspective(900px) rotateX(var(--tilt, 0deg)); transition: none; }
+@media (prefers-reduced-motion: reduce) { .gl-tilt[style*='--tilt'] { transform: none; } }

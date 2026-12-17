@@ -19,6 +19,7 @@ import { coverageOf } from '@/lib/shifts/coverage'
 import { staffColor, suggestedRoleId } from '@/lib/shifts/people'
 import { durationMinutes, formatDayLabel, formatHours, formatShiftLabel, hasStarted, isValidShiftTimes, toMinutes, weekDates, weekdayLabel, weekStartOf } from '@/lib/shifts/time'
 import type { RoleRequirement, Shift, ShiftsDB } from '@/lib/shifts/types'
+import ProgressButton from '@/components/ProgressButton'
 
 type Person = { key: string; staffId: string; roleId: string | null; assignmentId?: string }
 type Form = {
@@ -209,7 +210,7 @@ export default function ShiftSheet({
       body: 'השינויים שעשיתם במשמרת הזו לא יישמרו.',
       confirmLabel: 'יציאה בלי לשמור',
       cancelLabel: 'המשך עריכה',
-      danger: true,
+      danger: true, hold: false,
       onYes: onClose,
     })
   }
@@ -623,9 +624,9 @@ export default function ShiftSheet({
               <Trash2 size={18} aria-hidden="true" />
             </button>
           )}
-          <button type="button" className="sch-btn sch-btn--primary press" style={{ flex: 1 }} disabled={saving || !timesValid || (!!shift && !dirty)} onClick={save}>
-            {saving ? 'שומר…' : shift ? (dirty ? 'שמירת השינויים' : 'אין שינויים לשמור') : 'הוספת המשמרת'}
-          </button>
+          <ProgressButton busy={saving} busyLabel="שומר…" className="sch-btn sch-btn--primary press" style={{ flex: 1 }} disabled={!timesValid || (!!shift && !dirty)} onClick={save}>
+            {shift ? (dirty ? 'שמירת השינויים' : 'אין שינויים לשמור') : 'הוספת המשמרת'}
+          </ProgressButton>
         </div>
       </SheetShell>
 
