@@ -27,6 +27,8 @@ export async function readSetting<T>(key: string, fallback: T): Promise<T> {
         Authorization: `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
       },
       next: { revalidate: 60, tags: [SETTINGS_TAG] },
+      // never hang: an unreachable settings host (a preview build, an outage) falls back to the default after 6 s
+      signal: AbortSignal.timeout(6000),
     })
     if (!res.ok) return fallback
 
