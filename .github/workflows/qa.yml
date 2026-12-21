@@ -52,7 +52,7 @@ jobs:
     # always(): `tonight` is skipped on every run but the backup one
     if: always() && (github.event_name != 'schedule' || github.event.schedule == '13 0 * * *' || (github.event.schedule == '13 2 * * *' && needs.tonight.outputs.done != 'yes'))
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90 # the full calendar sweep (qa/live/calendar.mjs) runs the features and ui tests again on up to ten other moments
     permissions:
       contents: read
       id-token: write # GitHub's identity token, to post the reports

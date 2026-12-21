@@ -1,6 +1,10 @@
 // The QA suite's tiny test harness (docs/QA_BLUEPRINT.md). A stage registers tests; each has an id, a Hebrew title, a category
 // (static, unit, sql, security, e2e, regression, survival, recovery, a11y, perf) and a body that throws on failure.
 // A failing test is retried once: passing the second time makes it "flaky" (reported, not hidden). Every test has a time limit.
+// Every result notes the QA-clock moment it ran at (`at`), so a failure can be replayed on that exact moment (qa/run.mjs retest).
+// Calendar sweep (qa/stages/calendar.mjs): every test of the features and ui stages is re-run on other days unless it says
+// `{ sweep: false, sweepReason: '…' }` — a test that leaves the sweep without a reason stops the suite (owner, 2026-12-20).
+import { nowIso } from './clock.mjs'
 
 export class AssertionError extends Error {}
 /** Throw from a test whose environment lacks what it needs: it is reported as skipped, with the reason. */
@@ -41,15 +45,22 @@ export function createStage(id, title) {
   const tests = []
   return {
     id, title,
-    test(testId, testTitle, category, fn, opts = {}) { tests.push({ id: `${id}.${testId}`, title: testTitle, category, fn, timeout: opts.timeout ?? 60_000, retry: opts.retry ?? true }) },
+    test(testId, testTitle, category, fn, opts = {}) {
+      if (opts.sweep === false && !String(opts.sweepReason ?? '').trim()) throw new Error(`QA: ${id}.${testId} leaves the calendar sweep without a sweepReason`)
+      tests.push({ id: `${id}.${testId}`, title: testTitle, category, fn, timeout: opts.timeout ?? 60_000, retry: opts.retry ?? true, sweep: opts.sweep !== false, sweepReason: opts.sweepReason ?? null })
+    },
+    /** The registered tests (id, title, category, sweep, sweepReason): read by the calendar sweep and its own checks. */
+    list: () => tests.map(({ id: tid, title, category, sweep, sweepReason, skip }) => ({ id: tid, title, category, sweep: sweep !== false && !skip, sweepReason, skip: skip ?? null })),
     skip(testId, testTitle, category, reason) { tests.push({ id: `${id}.${testId}`, title: testTitle, category, skip: reason }) },
-    async run({ log = console.log } = {}) {
+    /** filter(test) picks which tests run (the calendar sweep); QA_TESTS still applies on top. */
+    async run({ log = console.log, filter = null } = {}) {
       const started = Date.now()
       const results = []
       // QA_TESTS=ui.reset,ui.notifications-long runs only those tests (while fixing one thing); a full run never sets it
       const only = (process.env.QA_TESTS ?? '').split(',').map((x) => x.trim()).filter(Boolean)
       for (const t of tests) {
         if (only.length && !only.includes(t.id)) continue
+        if (filter && !filter(t)) continue
         if (t.skip) { results.push({ id: t.id, title: t.title, status: 'skip', category: t.category, durationMs: 0, detail: t.skip }); log(`  – ${t.title} (${t.skip})`); continue }
         const once = async () => {
           const t0 = Date.now()
@@ -62,6 +73,7 @@ export function createStage(id, title) {
             return { ok: false, skip: err?.skip === true, ms: Date.now() - t0, detail: String(err?.message ?? err).replace(/\s+/g, ' ').slice(0, 580), checks: keepChecks(takeChecks(), err) }
           } finally { clearTimeout(timer) }
         }
+        const at = nowIso()
         let r = await once()
         let status = r.ok ? 'pass' : r.skip ? 'skip' : 'fail'
         if (status === 'fail' && t.retry) {
@@ -69,7 +81,7 @@ export function createStage(id, title) {
           if (again.ok) { status = 'flaky'; r = { ...again, detail: `failed once, passed on retry: ${r.detail}` } }
           else r = again
         }
-        results.push({ id: t.id, title: t.title, status, category: t.category, durationMs: r.ms, ...(r.detail && status !== 'pass' ? { detail: r.detail } : {}), ...(r.checks?.length ? { checks: r.checks } : {}) })
+        results.push({ id: t.id, title: t.title, status, category: t.category, durationMs: r.ms, at, ...(r.detail && status !== 'pass' ? { detail: r.detail } : {}), ...(r.checks?.length ? { checks: r.checks } : {}) })
         log(`  ${status === 'pass' ? '✓' : status === 'flaky' ? '~' : '✗'} ${t.title}${status !== 'pass' && r.detail ? ` — ${r.detail}` : ''}`)
       }
       const failed = results.some((r) => r.status === 'fail')

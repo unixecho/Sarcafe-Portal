@@ -1,10 +1,13 @@
 // Stage — the glass screens in a real browser (Chromium through Playwright), as each kind of person, in every look.
 import { createStage, assert } from '../lib/harness.mjs'
-import { ID } from '../standin/seed.mjs'
+import { ID, fillWeekStart, today } from '../standin/seed.mjs'
 import { auditScreen } from './contrast.mjs'
 import { run } from '../lib/exec.mjs'
 import { browserPath } from '../stages/checks.mjs'
 import { fileURLToPath } from 'node:url'
+import { randomUUID } from 'node:crypto'
+import fs from 'node:fs'
+import { now as qaNow, nowIso } from '../lib/clock.mjs'
 
 const LOOKS = ['neon', 'glass', 'pass', 'crema', 'latte']
 const setLook = (live, who, look) => { const row = live().db('staff').find((s) => s.id === ID[who]); if (row) row.ui_theme = look }
@@ -88,7 +91,7 @@ export function uiStage(live, metrics) {
       id: crypto.randomUUID(), branch_id: ID.gh, staff_id: ID.owner, kind: kinds[i % kinds.length],
       title: `בעלים · התעניינות חדשה במועדון שרקפה, לקוח מספר ${i + 1} מהקיוסק בגבעת חביבה`,
       body: 'לקוח חדש הצטרף לרשימת המתעניינים במועדון הלקוחות הדיגיטלי, בהסכמה, מהקיוסק שליד העגלה. גבעת חביבה · 08:00–13:00',
-      link: {}, created_at: new Date(Date.now() - (i + 3) * 3_600_000).toISOString(), read_at: i < 2 ? null : new Date().toISOString(), push_sent_at: new Date().toISOString(),
+      link: {}, created_at: new Date(qaNow() - (i + 3) * 3_600_000).toISOString(), read_at: i < 2 ? null : nowIso(), push_sent_at: nowIso(),
     }))
     rows.push(...added)
     try {
@@ -262,23 +265,34 @@ export function uiStage(live, metrics) {
         assert.deepEqual(s.errors, [], `${who}: page errors`)
       } finally { await s.close() }
     }
-  }, { timeout: 120_000 })
+  }, { timeout: 120_000, sweep: false, sweepReason: 'navigation between tabs keeps the dock: the same on every day (the sweep checks every screen it opens for page errors)' })
 
   // Owner, 2026-11-26: the owner once picked two people for one shift by mistake and stopped using the scheduler. The guided day
   // sheet asks one shift at a time, one tap = one person, then moves on; אישור saves the day and opens the next one.
+  // 2026-12-20: it took "the first empty day of next week", which on a Saturday was tomorrow (the fixture had put tomorrow's full
+  // shift into THIS week's row, so the board showed the day empty and the sheet found it full): it failed every Saturday for four
+  // weeks. It now fills the Sunday of the fill week (two weeks ahead: empty on every day of the week, qa/standin/seed.mjs), names
+  // that day, and checks the board and the sheet agree before it starts. The calendar sweep runs it on every weekday.
   stage.test('day-fill', 'שיבוץ יום: המשמרת הראשונה נבחרת לבד, לחיצה על שם משבצת וממשיכה, "אישור" שומר ועובר ליום הבא; מי שלא יקבל הודעות מסומן באדום', 'e2e', async () => {
     live().reset()
+    const sunday = fillWeekStart(today())
     const s = await open('owner', '/owner/schedule', { width: 390, height: 844 })
     try {
       const p = s.page
-      await p.getByRole('button', { name: 'השבוע הבא' }).click()
-      await p.waitForTimeout(900)
+      // that Sunday as the app writes it: "3.1" on the board's button, "3/1" in the sheet's title
+      const dayLabel = `0?${Number(sunday.slice(8, 10))}[./]0?${Number(sunday.slice(5, 7))}`
+      for (let i = 0; i < 2; i++) { await p.getByRole('button', { name: 'השבוע הבא' }).click(); await p.waitForTimeout(700) }
+      const fill = p.locator('.sch-fillday', { hasText: 'שיבוץ עובדים ליום הזה' }).first()
+      assert.match(await fill.getAttribute('aria-label') ?? '', new RegExp(`יום ראשון ${dayLabel}$`), `the board offers to fill Sunday ${sunday} (the empty fill week)`)
       const before = live().db('shift_assignments').length
-      await p.locator('.sch-fillday', { hasText: 'שיבוץ עובדים ליום הזה' }).first().click()
+      assert.equal(live().db('shifts').filter((x) => x.shift_date === sunday).length, 0, `no shift on ${sunday} in the fixture`)
+      await fill.click()
       const sheet = p.getByRole('dialog', { name: /^שיבוץ/ })
       await sheet.waitFor({ timeout: 8000 })
       await p.waitForTimeout(500)
-      assert.match(await sheet.innerText(), /מי עובד\/ת במשמרת הזו\?/, 'the first shift is selected and asks who works')
+      const opened = await sheet.innerText()
+      assert.match(opened, new RegExp(`^שיבוץ יום ראשון ${dayLabel}\\s+0 מתוך`), 'the sheet opens on the same day, as empty as the board showed it')
+      assert.match(opened, /מי עובד\/ת במשמרת הזו\?/, 'the first shift is selected and asks who works')
       assert.match(await sheet.locator('.dfs-person', { hasText: 'איתי' }).innerText(), /לא יקבל\/ת הודעה/, 'איתי (notifications off) is marked in the picker')
       await sheet.locator('.dfs-person', { hasText: 'איתי' }).click()
       await p.waitForTimeout(400)
@@ -294,7 +308,8 @@ export function uiStage(live, metrics) {
       await sheet.getByRole('button', { name: /^אישור ומעבר ל/ }).click()
       await p.waitForTimeout(1500)
       assert.equal(live().db('shift_assignments').length, before + 1, 'one person saved')
-      assert.ok(live().db('shift_assignments').some((a) => a.staff_id === ID.itai && ![ID.shiftTodayAm, ID.shiftTomorrowAm, ID.shiftDraft].includes(a.shift_id)), 'איתי on the new shift')
+      assert.ok(live().db('shift_assignments').some((a) => a.staff_id === ID.itai && live().db('shifts').find((x) => x.id === a.shift_id)?.shift_date === sunday), `איתי on a new shift on ${sunday}`)
+      assert.equal(live().db('shifts').filter((x) => x.shift_date === sunday).every((x) => x.week_id === ID.weekDraft), true, 'the new shifts are in the week that holds their day')
       assert.match(await sheet.innerText(), /מי עובד\/ת במשמרת הזו\?|סיכום|מלא/, 'the next day opened')
       await sheet.getByRole('button', { name: 'סגירה' }).click()
       await p.waitForTimeout(900)
@@ -322,7 +337,7 @@ export function uiStage(live, metrics) {
       await p.waitForSelector('[data-glass-skeleton]', { state: 'detached', timeout: 20000 })
       assert.ok(await p.locator('.gl-welcome').first().isVisible(), 'the real dashboard replaced the skeleton')
     } finally { await live().control('/__qa/fault', { mode: 'none' }); await s.close() }
-  })
+  }, { sweep: false, sweepReason: 'how fast a skeleton appears while the server is slow: timing, not dates' })
 
   // Owner, 2026-11-05: "make revisited tabs instant and only skeleton load the fields that will need to be updated". Pages seen in
   // the last 3 minutes come from the router's cache (next.config staleTimes); their live parts re-read only their own numbers; after
@@ -331,7 +346,7 @@ export function uiStage(live, metrics) {
     window.__sawSkeleton = false
     new MutationObserver(() => { if (document.querySelector('[data-glass-skeleton], .app-loading-content, [data-live-skeleton], [data-shift-skeleton]')) window.__sawSkeleton = true }).observe(document.body, { childList: true, subtree: true })
   })
-  const pageRequests = (p, path) => { const seen = []; p.on('request', (r) => { const u = new URL(r.url()); if (u.pathname === path && r.headers()['rsc'] === '1') seen.push(Date.now()) }); return seen }
+  const pageRequests = (p, path) => { const seen = []; p.on('request', (r) => { const u = new URL(r.url()); if (u.pathname === path && r.headers()['rsc'] === '1') seen.push(Date.now()) /* real clock: request timing */ }); return seen }
   stage.test('revisit-instant', 'חזרה ללשונית שכבר ביקרתם בה: מוצגת מיד, בלי שלד ובלי בקשה לשרת', 'perf', async () => {
     for (const [who, home, other] of [['owner', '/owner/dashboard', ['סידור', '/owner/schedule']], ['dana', '/staff', ['פרופיל', '/staff/profile']]]) {
       const s = await open(who, home)
@@ -351,7 +366,7 @@ export function uiStage(live, metrics) {
         assert.ok(ms < 1200, `${who}: the revisit took ${ms} ms`)
       } finally { await s.close() }
     }
-  })
+  }, { sweep: false, sweepReason: 'the router cache on a second visit: timing, not dates' })
   stage.test('revisit-numbers', 'חזרה אחרי יותר מ־10 שניות: רק המספרים של הלוח נקראים מחדש, במקום, בלי שלד', 'perf', async () => {
     const s = await open('owner', '/owner/dashboard')
     try {
@@ -397,7 +412,7 @@ export function uiStage(live, metrics) {
       await p.waitForSelector('[data-live-skeleton]', { state: 'detached', timeout: 15000 })
       assert.ok(await p.locator('.gl-stats .gl-stat').count() >= 3, 'the numbers arrived')
     } finally { await live().control('/__qa/fault', { mode: 'none' }); await s.close() }
-  })
+  }, { sweep: false, sweepReason: 'streaming order (page first, fields after): timing, not dates' })
 
   // Owner, 2026-11-05: "the borders don't look good" — a square dark box behind the two rounded "coming soon" tiles.
   stage.test('soon-tiles', 'כרטיסי "בקרוב" בבית העובד/ת: שני כרטיסים מעוגלים בלי מלבן כהה מאחוריהם, בכל המראות', 'e2e', async () => {
@@ -588,7 +603,7 @@ export function uiStage(live, metrics) {
     const summary = r.output.match(/(\d+) passed, (\d+) failed/)
     assert.ok(r.code === 0, `exit ${r.code}: ${r.output.split('\n').filter((l) => /✗/.test(l)).slice(0, 4).join(' | ').slice(0, 400) || r.output.slice(-300)}`)
     assert.ok(summary && Number(summary[1]) > 100, `too few checks ran: ${summary?.[0]}`)
-  }, { timeout: 920_000, retry: false })
+  }, { timeout: 920_000, retry: false, sweep: false, sweepReason: 'render counts per swipe over 6 minutes: performance, not dates (the on-shift strip is in the sweep)' })
 
   stage.test('dock', 'הסרגל התחתון: הבחירה מיושרת לכרטיסייה בכל רוחב, ולחיצה עוברת לעמוד', 'e2e', async () => {
     for (const width of [360, 390, 768]) {
@@ -641,9 +656,24 @@ export function uiStage(live, metrics) {
     metrics.contrastLowest = Math.round(lowest * 100) / 100
     try { (await import('node:fs')).writeFileSync(new URL('../.cache/contrast.txt', import.meta.url), problems.join('\n') + '\n') } catch { /* local aid only */ }
     assert.deepEqual(problems.slice(0, 12), [], `${problems.length} below AA:`)
-  }, { timeout: 240_000, retry: false })
+  }, { timeout: 240_000, retry: false, sweep: false, sweepReason: 'text contrast against the pixels in five looks: colours, not dates' })
 
   stage.test('widths', 'בלי גלילה לצדדים ובלי שגיאות בטלפון קטן, טאבלט ומחשב', 'e2e', async () => {
+    // The QA review at its worst (2026-12-20): two stored runs that failed the same test on Saturdays, with an error message that is
+    // one long unbroken path in the detail, the risks and the retest command. A local run's "EBUSY … C:\…\qa\.work\app" once made
+    // this page 61 px wider than a 360 px phone; CI's green reports never showed it.
+    const longWord = 'C:/Users/someone/Desktop/sarcafe/qa/.work/app/node_modules/.pnpm/some-package@1.2.3/node_modules/some-package/dist/index.js'
+    const shipped = JSON.parse(fs.readFileSync(new URL('../reports/latest.json', import.meta.url), 'utf8'))
+    const failing = structuredClone(shipped)
+    failing.suite = 'dashboard'; failing.status = 'fail'
+    const st = failing.stages.find((x) => x.tests?.length)
+    Object.assign(st.tests[0], { status: 'fail', detail: `EBUSY: resource busy or locked, rmdir '${longWord}'`, retest: `npm run qa -- --suite dashboard --clock 2026-12-19T08:00:00.000Z --tests ${st.tests[0].id} --only ${st.id}` })
+    failing.review.risks = [...failing.review.risks, `בניית האפליקציה והפעלתה: EBUSY: ${longWord}`].slice(0, 12)
+    const runs = live().db('qa_runs')
+    const saturdays = ['2026-12-12T08:00:00.000Z', '2026-12-19T08:00:00.000Z']
+    const added = saturdays.map((at) => ({ id: randomUUID(), created_at: at, suite: 'dashboard', status: 'fail', source: 'schedule', commit_sha: null, ref: 'main', review: failing.review, report: failing, totals: failing.totals }))
+    runs.push(...added)
+    try {
     for (const [who, url] of [['owner', '/owner/dashboard'], ['dana', '/staff'], ['dev', '/staff/dev/qa']]) {
       for (const width of [360, 768, 1280]) {
         const s = await open(who, url, { width, height: 900 })
@@ -658,7 +688,8 @@ export function uiStage(live, metrics) {
         } finally { await s.close() }
       }
     }
-  }, { timeout: 180_000 })
+    } finally { for (const r of added) runs.splice(runs.indexOf(r), 1) }
+  }, { timeout: 180_000, sweep: false, sweepReason: 'sideways scroll at three widths: layout, not dates (day-fill checks it at 390 px in the sweep)' })
 
   stage.test('smooth', 'גלילה חלקה בלוח הבעלים (מעבד מואט פי 4)', 'perf', async () => {
     const s = await open('owner', '/owner/dashboard')
@@ -675,6 +706,6 @@ export function uiStage(live, metrics) {
       metrics.perf = { scrollWorstMs: Math.round(worst), scrollP95Ms: Math.round(p95), scrollFrames: frames.length }
       assert.ok(worst < 600, `worst frame ${Math.round(worst)} ms`)
     } finally { await s.close() }
-  }, { retry: false })
+  }, { retry: false, sweep: false, sweepReason: 'frame times under 4x CPU slowdown: performance, not dates' })
   return stage
 }

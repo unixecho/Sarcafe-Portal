@@ -2,6 +2,7 @@
 // Each is one test here. A script that needs something this machine does not have (Windows Edge for the kiosk checks, a fixture
 // copy for the scroller) is SKIPPED with the reason, never silently passed.
 import fs from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { createStage, assert } from '../lib/harness.mjs'
 import { run } from '../lib/exec.mjs'
@@ -14,14 +15,31 @@ const NEEDS = {
 const widgetStandIn = (root) => { try { return /STAND-IN/i.test(fs.readFileSync(path.join(root, 'node_modules/a11y-widget/package.json'), 'utf8')) } catch { return false } }
 const ENV_SKIP = [/Edge (?:is )?not found|msedge|Cannot find Edge|EDGE.*undefined|executablePath.*undefined/i]
 
+// The browser the suite drives: the first candidate that actually STARTS (2026-12-20: on the owner's PC Playwright's full Chromium
+// exists but Windows refuses to start it — "side-by-side configuration is incorrect" — and every live test failed at launch). Order:
+// QA_CHROMIUM, Playwright's Chromium, Playwright's headless shell, /opt/pw-browsers/chromium. Checked once per run.
+let chosenBrowser
+const starts = (exe) => {
+  const args = process.platform === 'win32' ? ['--headless=new', '--disable-gpu', '--dump-dom', 'about:blank'] : ['--version']
+  const r = spawnSync(exe, args, { timeout: 20_000, stdio: 'ignore', windowsHide: true })
+  return !r.error && r.status === 0
+}
 export function browserPath() {
+  if (chosenBrowser !== undefined) return chosenBrowser ?? undefined
+  const candidates = [process.env.QA_CHROMIUM]
   try {
     const { chromium } = require('playwright')
-    const p = chromium.executablePath()
-    if (p && fs.existsSync(p)) return p
-  } catch { /* fall through */ }
-  for (const p of [process.env.QA_CHROMIUM, '/opt/pw-browsers/chromium'].filter(Boolean)) if (fs.existsSync(p)) return p
-  return undefined
+    const full = chromium.executablePath()
+    candidates.push(full, full?.replace(/chromium-(\d+)([\\/])chrome-([a-z0-9]+)\2chrome(\.exe)?$/i, 'chromium_headless_shell-$1$2chrome-headless-shell-$3$2chrome-headless-shell$4'))
+  } catch { /* no playwright */ }
+  candidates.push('/opt/pw-browsers/chromium')
+  chosenBrowser = null
+  for (const p of candidates.filter(Boolean)) {
+    if (!fs.existsSync(p)) continue
+    if (starts(p)) { chosenBrowser = p; break }
+    console.log(`  ! browser ${p} does not start on this machine; trying the next one`)
+  }
+  return chosenBrowser ?? undefined
 }
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)

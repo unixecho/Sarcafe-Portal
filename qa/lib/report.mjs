@@ -9,7 +9,7 @@ const dur = (ms) => (ms < 60_000 ? `${Math.round(ms / 1000)} שניות` : `${Ma
 const SUITE_NAME = { dashboard: 'לוח הבקרה', kiosk: 'הקיוסק' }
 const SUITE_FILE = { dashboard: 'latest', kiosk: 'kiosk-latest' }
 
-export function buildReport({ suite = 'dashboard', stages, startedAt, source, commit, ref, host, metrics, previous }) {
+export function buildReport({ suite = 'dashboard', stages, startedAt, source, commit, ref, host, metrics, previous, clock = null }) {
   const all = stages.flatMap((s) => s.tests)
   const totals = {
     tests: all.length,
@@ -27,11 +27,13 @@ export function buildReport({ suite = 'dashboard', stages, startedAt, source, co
     run: { startedAt, finishedAt, durationMs: Date.parse(finishedAt) - Date.parse(startedAt), source, commit, ref, host },
     status,
     totals,
-    stages: stages.map((s) => ({ id: s.id, title: s.title, status: s.status, durationMs: s.durationMs, tests: s.tests.map((t) => ({ id: t.id, title: t.title.slice(0, 240), status: t.status, category: t.category, durationMs: t.durationMs, ...(t.detail ? { detail: t.detail.slice(0, 600) } : {}), ...(t.checks?.length ? { checks: t.checks.slice(0, 12) } : {}) })) })),
+    stages: stages.map((s) => ({ id: s.id, title: s.title, status: s.status, durationMs: s.durationMs, tests: s.tests.map((t) => ({ id: t.id, title: t.title.slice(0, 240), status: t.status, category: t.category, durationMs: t.durationMs, ...(t.detail ? { detail: t.detail.slice(0, 600) } : {}), ...(t.checks?.length ? { checks: t.checks.slice(0, 12) } : {}), ...(t.retest && t.status !== 'pass' ? { retest: t.retest.slice(0, 300) } : {}) })) })),
     metrics: { audit: metrics.audit ?? null, perf: metrics.perf ?? null, contrastLowest: metrics.contrastLowest ?? null },
     review: null,
   }
   report.review = writeReview(report, previous)
+  // a run on the QA clock (--clock) says so first: its dates are not today's
+  if (clock) report.review.risks = [`הריצה רצה כאילו עכשיו ${new Date(clock).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem' })} (שעון QA)`.slice(0, 300), ...report.review.risks].slice(0, 12)
   return report
 }
 
@@ -81,8 +83,11 @@ function writeReview(report, previous) {
   if (failed.some((t) => t.category === 'regression' || t.category === 'unit' || t.category === 'sql')) next.push('לפתוח את הבדיקה שנכשלה בשלבים למטה, לתקן ולהריץ שוב npm run qa')
   if (failed.some((t) => t.category === 'a11y')) next.push('לחזק את הרקע מאחורי הטקסט שסומן בבדיקת הקריאות')
   if (flaky.length) next.push('לייצב את הבדיקות הלא יציבות: לרוב זמן המתנה חסר או סדר טעינה')
+  if (failed.some((t) => t.id.startsWith('calendar.'))) next.push('בדיקה עוברת היום ונכשלת ביום אחר: להריץ את פקודת ההרצה החוזרת שלה (היא קובעת את אותו רגע), ולבדוק שהנתונים המדומים עומדים בכללי מסד הנתונים')
   if (auditTest?.status === 'fail') next.push('יש חולשה חדשה בספריות: לעדכן (npm audit fix) או לבדוק ולאשר במפורש, ולהריץ שוב')
   else if (a && (a.critical || a.high)) next.push('לתכנן את השדרוג ל־Next 16 ול־zod 4, שסוגר את החולשות הידועות')
+  // a failure always gets a step (2026-12-20: the app failing to start once read "no action needed")
+  if (!next.length && (failed.length || flaky.length)) next.push('לפתוח את הבעיות למעלה ולהריץ כל אחת שוב בפקודת ההרצה החוזרת שלה (אותו רגע, אותה בדיקה)')
   if (!next.length) next.push('אין צורך בפעולה. הריצה הבאה מחר בבוקר, ואחרי כל פרסום')
 
   return { headline, verdict, highlights: highlights.slice(0, 12), risks: risks.slice(0, 12), changes, next: next.slice(0, 10) }
@@ -95,7 +100,8 @@ function expectedActual(report) {
   const bad = all.filter((t) => t.status === 'fail' || t.status === 'flaky')
   const good = all.filter((t) => t.status === 'pass' && t.checks?.length)
   const table = (t) => `\n### ${t.status === 'fail' ? '❌' : t.status === 'flaky' ? '⚠️' : '✅'} ${t.title}\n| | מה נבדק | צפוי | בפועל |\n|---|---|---|---|\n` +
-    (t.checks ?? []).map((c) => `| ${c.ok ? '✅' : '❌'} | ${cell(c.what)} | ${cell(c.expected)} | ${cell(c.actual)} |`).join('\n')
+    (t.checks ?? []).map((c) => `| ${c.ok ? '✅' : '❌'} | ${cell(c.what)} | ${cell(c.expected)} | ${cell(c.actual)} |`).join('\n') +
+    (t.retest && t.status !== 'pass' ? `\n\nלהרצה חוזרת באותו רגע: \`${t.retest}\`` : '')
   return '\n## צפוי מול בפועל\n' + (bad.length ? bad.map(table).join('\n') : 'כל הבדיקות עברו.') +
     (good.length ? `\n\n<details><summary>בדיקות שעברו (${good.length})</summary>\n${good.map(table).join('\n')}\n</details>` : '')
 }

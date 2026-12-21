@@ -20,6 +20,8 @@ export const QaTest = z.object({
   durationMs: z.number().int().min(0).max(3_600_000),
   detail: text(600).optional(),
   checks: z.array(QaCheck).max(12).optional(),
+  /** A failing or flaky test's replay: the command that runs it again on the same QA-clock moment (qa/run.mjs, qa/lib/clock.mjs). */
+  retest: text(300).optional(),
 }).strict()
 
 export const QaStage = z.object({
@@ -75,3 +77,35 @@ export type QaReport = z.infer<typeof QaReport>
 export type QaRunSummary = { id: string; createdAt: string; status: 'pass' | 'warn' | 'fail'; passed: number; tests: number; failed: number; commit: string | null }
 
 export const passRate = (t: QaReport['totals']) => (t.tests ? Math.round((t.passed / Math.max(1, t.tests - t.skipped)) * 1000) / 10 : 0)
+
+const HE_WEEKDAY = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
+export type RecurringFailure = { id: string; title: string; failures: number; runs: number; weekdays: string[]; sameWeekday: boolean; passingNow: boolean; retest: string | null }
+
+/**
+ * Tests that failed in more than one of the recent runs (owner, 2026-12-20: the day-filling test failed on four Saturdays in a row
+ * and each morning's review showed it as just "a failure"). Newest first; `sameWeekday` marks a test that only ever failed on one
+ * day of the week in Jerusalem — almost always a test that depends on the date; `passingNow`: it passed in the newest run (it may
+ * still fail again on its day). PURE.
+ */
+export function recurringFailures(runs: { createdAt: string; report: QaReport }[], minFailures = 2): RecurringFailure[] {
+  const day = (iso: string) => new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', weekday: 'short' }).format(new Date(iso))
+  const order = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  const seen = new Map<string, { title: string; days: string[]; failures: number; retest: string | null }>()
+  for (const run of runs) {
+    for (const t of run.report.stages.flatMap((st) => st.tests)) {
+      if (t.status !== 'fail') continue
+      const e = seen.get(t.id) ?? { title: t.title, days: [], failures: 0, retest: t.retest ?? null }
+      e.failures += 1
+      e.days.push(day(run.createdAt))
+      seen.set(t.id, e)
+    }
+  }
+  const newest = new Map((runs[0]?.report.stages ?? []).flatMap((st) => st.tests).map((t) => [t.id, t.status]))
+  return [...seen.entries()]
+    .filter(([, e]) => e.failures >= minFailures)
+    .map(([id, e]) => {
+      const distinct = [...new Set(e.days)].sort((a, b) => order.indexOf(a) - order.indexOf(b))
+      return { id, title: e.title, failures: e.failures, runs: runs.length, weekdays: distinct.map((d) => HE_WEEKDAY[order.indexOf(d)] ?? d), sameWeekday: distinct.length === 1 && e.failures >= 2 && runs.some((r) => day(r.createdAt) !== distinct[0]), passingNow: newest.get(id) === 'pass', retest: e.retest }
+    })
+    .sort((a, b) => b.failures - a.failures)
+}

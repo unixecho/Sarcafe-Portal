@@ -1,7 +1,15 @@
 // The QA suite's world: two branches, a published week (and a draft one that must never be messaged), an owner, a developer,
 // a general manager, employees with and without notifications, an inactive one and an all-branch one switched off at one branch.
-// Invented names only. Dates are relative to "today" on the Jerusalem calendar so the suite works any day.
+// Invented names only. Dates are relative to "today" on the Jerusalem calendar AND on the QA clock (qa/lib/clock.mjs), so the suite
+// works on any day and can be run as if it were any day (qa/stages/calendar.mjs).
+//
+// The fixture obeys the database's own rules (owner, 2026-12-20): a shift lies inside its week (week_start .. week_start + 6, as
+// sched_upsert_shift enforces), each week starts on a Sunday and there is one per branch and week. It once put "tomorrow" into this
+// week's row: on a Saturday that is next week, the board (which reads by week) and the day sheet (which reads by date) disagreed, and
+// the day-filling test failed every Saturday for four weeks. qa/stages/unit.mjs "fixture-rules" checks these rules on every weekday
+// and on the calendar's edges.
 import { fakeJwt } from './supabase.mjs'
+import { nowDate, now } from '../lib/clock.mjs'
 
 export const ID = {
   gh: '11111111-1111-4111-8111-111111111111',
@@ -30,9 +38,9 @@ export const ID = {
 const AUTH = { owner: 'd0000000-0000-4000-8000-000000000001', dev: 'd0000000-0000-4000-8000-000000000002', gm: 'd0000000-0000-4000-8000-000000000003', dana: 'd0000000-0000-4000-8000-000000000004', itai: 'd0000000-0000-4000-8000-000000000005', noa: 'd0000000-0000-4000-8000-000000000006' }
 export const SESSIONS = Object.fromEntries(Object.entries(AUTH).map(([who, sub]) => [who, { sub, sessionId: sub.replace(/^d/, 'e') }]))
 
-export const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+export const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' }).format(nowDate())
 export const addDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
-const weekStart = (iso) => addDays(iso, -new Date(`${iso}T00:00:00Z`).getUTCDay())
+export const weekStart = (iso) => addDays(iso, -new Date(`${iso}T00:00:00Z`).getUTCDay())
 
 export function userFor(who) {
   const s = SESSIONS[who]
@@ -40,10 +48,29 @@ export function userFor(who) {
 }
 export const tokenFor = (who) => fakeJwt({ sub: SESSIONS[who].sub, session_id: SESSIONS[who].sessionId, email: `${who}@qa.sarcafe.invalid` })
 
-export function seed() {
-  const t = today()
+/** The Sunday of the week the day-filling test fills (two weeks ahead: a week the fixture leaves empty but for one draft shift). */
+export const fillWeekStart = (t = today()) => addDays(weekStart(t), 14)
+
+/** opts.today (YYYY-MM-DD) builds the fixture for another day (the unit stage checks it on every weekday); default: the QA clock's. */
+export function seed(opts = {}) {
+  const t = opts.today ?? today()
+  const nowMs = opts.today ? Date.parse(`${t}T08:00:00Z`) : now()
+  const ago = (ms) => new Date(nowMs - ms).toISOString()
   const staff = (id, first, extra) => ({ id, auth_user_id: null, role: 'employee', badge: null, branch_id: ID.gh, active: true, email: `${first}@qa.sarcafe.invalid`, display_name: first, first_name: first, last_name: 'בדיקה', employee_no: null, employee_code: null, push_gate_exempt: true, onboarding_done_at: '2026-01-01T00:00:00Z', ui_theme: 'glass', avatar_emoji: null, created_at: '2026-01-01T00:00:00Z', ...extra })
-  const shift = (id, week, branch, date, start, end) => ({ id, week_id: week, branch_id: branch, shift_date: date, start_time: start, end_time: end, preset_id: null, station_id: null, requirements: [], note: null })
+  // Weeks: this week (published, stable ids), two weeks ahead (a draft, stable id) and any other week a shift falls in (published,
+  // id from the branch and date). A shift's week is ALWAYS the one containing its date.
+  const weeks = [
+    { id: ID.weekGh, branch_id: ID.gh, week_start: weekStart(t), status: 'published', published_snapshot: {} },
+    { id: ID.weekMaor, branch_id: ID.maor, week_start: weekStart(t), status: 'published', published_snapshot: {} },
+    { id: ID.weekDraft, branch_id: ID.gh, week_start: fillWeekStart(t), status: 'draft', published_snapshot: null },
+  ]
+  const weekFor = (branch, date) => {
+    const ws = weekStart(date)
+    let w = weeks.find((x) => x.branch_id === branch && x.week_start === ws)
+    if (!w) { w = { id: `b${branch === ID.gh ? 1 : 2}000000-0000-4000-8000-${ws.replace(/-/g, '').padStart(12, '0')}`, branch_id: branch, week_start: ws, status: 'published', published_snapshot: {} }; weeks.push(w) }
+    return w.id
+  }
+  const shift = (id, branch, date, start, end) => ({ id, week_id: weekFor(branch, date), branch_id: branch, shift_date: date, start_time: start, end_time: end, preset_id: null, station_id: null, requirements: [], note: null })
   const assign = (shift_id, staff_id, name, branch = ID.gh) => ({ id: crypto.randomUUID(), branch_id: branch, shift_id, staff_id, staff_name: name, role_id: null, status: 'assigned' })
   const tokens = {}
   for (const who of Object.keys(AUTH)) tokens[tokenFor(who)] = { ...userFor(who), __refresh: `refresh-${who}` }
@@ -65,20 +92,17 @@ export function seed() {
     ],
     schedule_members: [{ branch_id: ID.maor, staff_id: ID.shira, schedulable: false }],
     staff_push_subscriptions: [ID.owner, ID.dev, ID.gm, ID.dana, ID.noa, ID.roi, ID.shira].map((id, i) => ({ id: crypto.randomUUID(), staff_id: id, endpoint: `https://fcm.googleapis.com/fcm/send/qa-${i}`, p256dh: 'qa', auth: 'qa', created_at: '2026-01-01T00:00:00Z', last_seen_at: '2026-01-01T00:00:00Z' })),
-    schedule_weeks: [
-      { id: ID.weekGh, branch_id: ID.gh, week_start: weekStart(t), status: 'published', published_snapshot: {} },
-      { id: ID.weekMaor, branch_id: ID.maor, week_start: weekStart(t), status: 'published', published_snapshot: {} },
-      { id: ID.weekDraft, branch_id: ID.gh, week_start: addDays(weekStart(t), 7), status: 'draft', published_snapshot: null },
-    ],
     shifts: [
-      shift(ID.shiftTodayAm, ID.weekGh, ID.gh, t, '00:00', '23:59'),
-      shift(ID.shiftTodayPm, ID.weekGh, ID.gh, t, '14:00', '22:00'),
-      shift(ID.shiftTomorrowAm, ID.weekGh, ID.gh, addDays(t, 1), '07:00', '14:00'),
-      shift(ID.shiftMaorTomorrow, ID.weekMaor, ID.maor, addDays(t, 1), '08:00', '15:00'),
-      shift(ID.shiftDraft, ID.weekDraft, ID.gh, addDays(t, 2), '07:00', '14:00'),
-      shift(ID.shiftOld, ID.weekGh, ID.gh, addDays(t, -5), '07:00', '14:00'),
-      shift(ID.shiftFar, ID.weekGh, ID.gh, addDays(t, 30), '07:00', '14:00'),
+      shift(ID.shiftTodayAm, ID.gh, t, '00:00', '23:59'),
+      shift(ID.shiftTodayPm, ID.gh, t, '14:00', '22:00'),
+      shift(ID.shiftTomorrowAm, ID.gh, addDays(t, 1), '07:00', '14:00'),
+      shift(ID.shiftMaorTomorrow, ID.maor, addDays(t, 1), '08:00', '15:00'),
+      // the draft: Monday of the fill week (never messaged; the day sheet's "next day" after the Sunday it fills)
+      shift(ID.shiftDraft, ID.gh, addDays(fillWeekStart(t), 1), '07:00', '14:00'),
+      shift(ID.shiftOld, ID.gh, addDays(t, -5), '07:00', '14:00'),
+      shift(ID.shiftFar, ID.gh, addDays(t, 30), '07:00', '14:00'),
     ],
+    schedule_weeks: weeks,
     shift_assignments: [
       assign(ID.shiftTodayAm, ID.dana, 'דנה'), assign(ID.shiftTodayAm, ID.itai, 'איתי'),
       assign(ID.shiftTodayPm, ID.dana, 'דנה'),
@@ -90,9 +114,9 @@ export function seed() {
     shift_swaps: [{ id: crypto.randomUUID(), branch_id: ID.gh, status: 'peer_accepted' }],
     shift_requests: [{ id: crypto.randomUUID(), branch_id: ID.gh, status: 'pending' }],
     schedule_notifications: [
-      { id: crypto.randomUUID(), branch_id: ID.gh, staff_id: ID.owner, kind: 'schedule.published', title: 'הסידור לשבוע הבא פורסם', body: 'גבעת חביבה, 07:00–14:00', link: {}, created_at: new Date(Date.now() - 600000).toISOString(), read_at: null, push_sent_at: new Date().toISOString() },
-      { id: crypto.randomUUID(), branch_id: ID.gh, staff_id: ID.owner, kind: 'swap.declined', title: 'בקשת ההחלפה נדחתה', body: 'משמרת יום ה׳', link: {}, created_at: new Date(Date.now() - 3600000).toISOString(), read_at: null, push_sent_at: new Date().toISOString() },
-      { id: crypto.randomUUID(), branch_id: ID.gh, staff_id: ID.owner, kind: 'issues.digest', title: '3 דברים לטיפול', body: 'חלב, מכונה', link: {}, created_at: new Date(Date.now() - 7200000).toISOString(), read_at: new Date().toISOString(), push_sent_at: new Date().toISOString() },
+      { id: crypto.randomUUID(), branch_id: ID.gh, staff_id: ID.owner, kind: 'schedule.published', title: 'הסידור לשבוע הבא פורסם', body: 'גבעת חביבה, 07:00–14:00', link: {}, created_at: ago(600000), read_at: null, push_sent_at: ago(0) },
+      { id: crypto.randomUUID(), branch_id: ID.gh, staff_id: ID.owner, kind: 'swap.declined', title: 'בקשת ההחלפה נדחתה', body: 'משמרת יום ה׳', link: {}, created_at: ago(3600000), read_at: null, push_sent_at: ago(0) },
+      { id: crypto.randomUUID(), branch_id: ID.gh, staff_id: ID.owner, kind: 'issues.digest', title: '3 דברים לטיפול', body: 'חלב, מכונה', link: {}, created_at: ago(7200000), read_at: ago(0), push_sent_at: ago(0) },
     ],
     pos_quick_sessions: [],
     staff_employee_sessions: [],
@@ -102,7 +126,7 @@ export function seed() {
     qa_runs: [],
     qa_digests: [],
     // the kiosk: one tablet at Givat Haviva, reporting a moment ago (the kiosk suite, qa/kiosk/)
-    kiosk_devices: [{ id: ID.kioskTablet, slug: 'givat-haviva-1', name: 'קיוסק גבעת חביבה', branch_id: ID.gh, active: true, settings: {}, settings_updated_at: new Date(Date.now() - 86_400_000).toISOString(), settings_updated_by: null, last_seen_at: new Date(Date.now() - 120_000).toISOString(), battery_level: 41, battery_charging: true, battery_reported_at: new Date(Date.now() - 120_000).toISOString(), battery_alert_armed: true, battery_alert_step: null, app_version: 3, web_version: 'fb9352034d3229cb', pending_command: null, pin_reset_applied_at: null, created_at: new Date(Date.now() - 7 * 86_400_000).toISOString(), updated_at: new Date().toISOString() }],
+    kiosk_devices: [{ id: ID.kioskTablet, slug: 'givat-haviva-1', name: 'קיוסק גבעת חביבה', branch_id: ID.gh, active: true, settings: {}, settings_updated_at: ago(86_400_000), settings_updated_by: null, last_seen_at: ago(120_000), battery_level: 41, battery_charging: true, battery_reported_at: ago(120_000), battery_alert_armed: true, battery_alert_step: null, app_version: 3, web_version: 'fb9352034d3229cb', pending_command: null, pin_reset_applied_at: null, created_at: ago(7 * 86_400_000), updated_at: ago(0) }],
     kiosk_pin_resets: [],
     kiosk_settings: [],
     kiosk_ads: [],

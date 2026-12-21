@@ -13,11 +13,14 @@ production build serves both.
 | `npm run qa` | both suites, both reports (≈20–30 min, most of it the production build and the 30+ regression scripts) |
 | `npm run qa -- --suite kiosk` | one suite (`dashboard` or `kiosk`) |
 | `npm run qa:fast` | everything except the existing `check:*` / `verify:*` scripts |
-| `npm run qa -- --only static,unit` | some stages (dashboard: `static, checks, unit, security, features, ui, survival`; kiosk: `kiosk-static, kiosk-checks, kiosk-api, kiosk-ui`) |
+| `npm run qa -- --only static,unit` | some stages (dashboard: `static, checks, unit, security, features, ui, survival, calendar`; kiosk: `kiosk-static, kiosk-checks, kiosk-api, kiosk-ui`) |
 | `npm run qa -- --reuse-build` | keep the last production build (only when no app code changed since) |
 | `npm run qa -- --post` | also send both reports to the portal (in GitHub Actions: GitHub's identity token; by hand: `QA_REPORT_SECRET`) |
 | `node qa/tools/send-digest.mjs --dry` | what the 07:00 notification would say right now (sends nothing) |
-| `QA_TESTS=ui.reset,ui.notifications-long npm run qa -- --only ui` | only those tests, while fixing one thing (the full run before the push still runs everything) |
+| `QA_TESTS=ui.reset,ui.notifications-long npm run qa -- --only ui` | only those tests, while fixing one thing (the full run before the push still runs everything); `--tests a,b` does the same in any shell |
+| `npm run qa -- --clock 2026-12-19T05:13:38Z …` | run as if it were that moment: the fixture, the app server and the browser all move (see *Dates* below) |
+| `npm run qa -- --calendar full` | the calendar sweep: `full` (default in GitHub Actions), `quick` (default on a PC) or `off` |
+| the `retest` line of a failure | the exact command that runs that failing test again **on the same moment** (in the report, the `.md` and the review page) |
 
 **The rule:** every change runs `npm run qa` before it is pushed, and a failing test is fixed or explicitly reviewed, never deleted. A new
 feature adds its tests in the same change (a new endpoint → `qa/live/features.mjs` + it appears in `security.probe-signed-out` automatically).
@@ -67,7 +70,49 @@ are optional fallbacks. Migration `20261105090000` creates `qa_runs` (with `suit
 The Java stage needs a JDK (`javac`): the workflow installs Temurin 17; locally the suite finds `/usr/bin/javac` or `JAVA_HOME`, and skips
 with the reason when there is none.
 
-**Flaky:** a failing test runs once more; passing the second time is reported as *flaky* (amber), never hidden.
+**Flaky:** a failing test runs once more; passing the second time is reported as *flaky* (amber), never hidden. A failure that is the same
+every time is not flaky: the retry cannot hide it, and `retest` replays it.
+
+## Dates and the calendar sweep (owner, 2026-12-20)
+**What happened.** The day-filling test (`ui.day-fill`) failed on every Saturday run from 2026-11-28 to 2026-12-19 (8 runs) and passed on
+every other day. The fixture filed shifts in week rows that did not contain their dates ("tomorrow" in this week's row; the draft, old and
+far shifts likewise) — something the database refuses (`sched_save_shift`: `bad_date`). The board reads shifts by week, the day sheet by
+date; on a Saturday "tomorrow" is next week, so the board showed an empty Sunday and the sheet found it full. The suite only ever ran on the
+day it ran, the retry could not help (it failed the same way twice), and each morning showed it as a new failure.
+
+**What stops it happening again:**
+- **The fixture obeys the database's rules** (`qa/standin/seed.mjs`): a shift's week is always the week containing its date, weeks start
+  on Sunday, one per branch and week; the draft week the day-filling test fills is two weeks ahead (empty on every day of the week). The
+  stand-in's `sched_save_shift` refuses a date outside its week, like the database.
+- **`unit.fixture-rules`** builds the fixture for every weekday, the calendar's edges (31/12, 1/1, 28–29/2, daylight-saving days) and 60
+  days over two years, and checks those rules plus what the tests lean on (today's shift is today, tomorrow's is in a published week, the
+  fill day is empty). The old fixture fails it on every day of the week.
+- **The QA clock** (`qa/lib/clock.mjs`): one offset moves the stand-in (`now()`), the app server (`node --import qa/lib/clock-preload.mjs`,
+  which prints `[qa-clock] app server clock: …`) and every browser page (an init script). `new Date()`, `Date()`, `Date.now()` and Intl
+  without a date move; dates made from a value do not; `instanceof` and subclasses keep working (`unit.qa-clock`).
+- **The calendar stage** (`qa/live/calendar.mjs`, last in the dashboard suite): for each moment it restarts the app on the QA clock,
+  rebuilds the fixture for that day, checks the fixture, server and browser agree (`clock-probe`), and runs **every features and ui test
+  again**. `full` (GitHub Actions): the six other weekdays at 10:00, Sunday 00:30 (the week turns while UTC is still Saturday), the 1st of
+  next month 00:30, 1 January 00:30 and the next daylight-saving switch. `quick` (a PC): next Friday and Saturday 10:00 and Sunday 00:30.
+  One line per moment in the report; a failure names the tests and carries the replay.
+- **Leaving the sweep needs a reason:** `stage.test(id, title, cat, fn, { sweep: false, sweepReason: '…' })`. Without a reason the suite
+  stops (`unit.sweep-optout`). Only timing, pixel and performance tests leave (the carousel, contrast, widths, smoothness, the skeleton,
+  the router cache, streaming, the dock's navigation).
+- **Retest:** every failing or flaky test carries `retest` (report contract `QaTest.retest`), e.g.
+  `npm run qa -- --suite dashboard --clock 2026-12-19T05:24:03Z --tests ui.day-fill --only ui --reuse-build --calendar off`.
+- **Recurring failures:** the review page lists tests that failed in more than one of the last 14 runs, with the weekdays they failed on
+  (`recurringFailures` in `src/lib/qa/report.ts`); a test that only fails on one weekday is called out as date-dependent.
+- **Tests read the QA clock too** (`unit.clock-reads`): in `qa/live` and `qa/standin`, "now" is `now()`/`nowIso()` from
+  `qa/lib/clock.mjs`. The real clock is allowed only for a duration (`t0`, `started`) or on a line marked `real clock: <why>`. This
+  was the sweep's own first find: `features.qa-auth` and `features.qa-digest` minted GitHub's token on the real clock, so the server,
+  running "next Friday", saw it as expired.
+- **Long words on the review page:** `ui.widths` always loads two stored failing runs whose detail, risks and retest hold one long
+  unbroken path. A local run's EBUSY path once made `/staff/dev/qa` 61 px wider than a 360 px phone (`.qa-bullet` now wraps).
+- **A killed local run** leaves its app server running out of `qa/.work/app`; the next run ends it before rebuilding (Windows: EBUSY).
+
+**Writing a test that touches dates:** take dates from the fixture's helpers (`today()`, `fillWeekStart()`, `addDays`) — never "the first
+…" on a screen whose contents depend on the weekday; name the day you expect and check the screen agrees before acting on it; give every
+new fixture row the same shape the database would accept.
 
 ## How it is built (copy this to another project)
 ```
@@ -75,11 +120,12 @@ qa/
   run.mjs                  stages → report → review → (post)
   lib/harness.mjs          stage/test, assert, retry-once, skip-with-reason, time limits
   lib/report.mjs           report JSON + the Hebrew morning review + diff with the previous run
-  lib/exec.mjs             child processes with time limits; long-running servers in their own process group
+  lib/exec.mjs             child processes with time limits; long-running servers in their own process group (Windows: shell + taskkill)
+  lib/clock.mjs            the QA clock (shift, preload, browser script, sweep moments on the Jerusalem calendar)
   standin/supabase.mjs     in-memory PostgREST + GoTrue user + RPCs + fault injection (down / error / slow / missing tables & functions)
-  standin/seed.mjs         the project's world (people, branches, shifts) relative to today
+  standin/seed.mjs         the project's world (people, branches, shifts) relative to the QA clock's today, obeying the database's rules
   live/app.mjs             production build of THIS checkout against the stand-in, `call(path, { as })`, `page(who)`, control
-  live/*.mjs               the live stages
+  live/*.mjs               the live stages (calendar.mjs re-runs features + ui on other moments)
   stages/*.mjs             static, checks, unit
   kiosk/*.mjs              the kiosk suite's stages (static + Java, api, ui)
   lib/github-token.mjs     GitHub's identity token for posting
@@ -111,6 +157,9 @@ project's features; keep `static.mjs` (point `PUBLIC_ROUTES` and `ACCEPTED_ADVIS
 - **Scope locators by name.** A screen can have two glass segmented controls (the top bar's branch switch and the page's lenses); use
   `getByRole('radiogroup', { name })`, not "the first `.gl-seg`".
 - The Windows-only browser checks (`check:kiosk-*`, `check:shift-scroller`) take `EDGE_PATH`; the suite points it at its Chromium.
+- **The suite runs on Windows** since 2026-12-20 (`npm`/`npx` through a shell, `taskkill` for the server tree, a junction for
+  `node_modules`). Run `npm ci` first if the local `node_modules` is older than the lockfile. It rewrites the tracked
+  `qa/reports/latest.*`: restore them before committing unless the run is the one you mean to ship.
 
 ## Known limits (said plainly)
 - The stand-in is not Postgres: SQL behaviour is covered by the `verify:*` scripts (PGlite), not by the live stages. Embedded selects

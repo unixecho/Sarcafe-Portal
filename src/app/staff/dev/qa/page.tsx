@@ -5,7 +5,7 @@ import { resolveStaffIdentity } from '@/lib/staff/session'
 import { isDeveloper } from '@/lib/checklists/developer'
 import { isOp } from '@/lib/staff/access'
 import { loadQaPage } from '@/lib/qa/server'
-import { passRate, QA_SUITES, SUITE_LABELS, type QaReport, type QaRunSummary, type QaStage, type QaSuite } from '@/lib/qa/report'
+import { passRate, QA_SUITES, SUITE_LABELS, type QaReport, type QaRunSummary, type QaStage, type QaSuite, type RecurringFailure } from '@/lib/qa/report'
 import QaSuiteSwitch, { FocusProblems } from './QaSuiteSwitch'
 import './qa.css'
 
@@ -29,13 +29,13 @@ export default async function QaReviewPage({ searchParams }: { searchParams: Pro
   if (!me) redirect('/login?next=/staff/dev/qa&quick=1')
   if (!isDeveloper(me)) redirect('/staff')
   const canManage = me.via === 'google' && !me.quick && isOp(me)
-  const { latest, history, origin, note, suites } = await loadQaPage(suite)
+  const { latest, history, origin, note, suites, recurring } = await loadQaPage(suite)
 
   return (
     <GlassDashboardShell title="סקירת QA" account={{ developer: true, manager: canManage }}>
       <QaSuiteSwitch suite={suite} suites={suites} />
       <FocusProblems on={params.focus === 'problems'} />
-      {latest ? <Review report={latest} history={history} origin={origin} note={note} /> : (
+      {latest ? <Review report={latest} history={history} origin={origin} note={note} recurring={recurring} /> : (
         <section className="gl-surf gl-card"><h2 className="gl-card__title">עוד אין דוח QA</h2><p className="gl-note">הריצו <code>npm run qa</code> או חכו לריצה של הבוקר.</p></section>
       )}
     </GlassDashboardShell>
@@ -119,7 +119,7 @@ function StageCard({ stage }: { stage: QaStage }) {
   )
 }
 
-function Review({ report, history, origin, note }: { report: QaReport; history: QaRunSummary[]; origin: string; note: string | null }) {
+function Review({ report, history, origin, note, recurring }: { report: QaReport; history: QaRunSummary[]; origin: string; note: string | null; recurring: RecurringFailure[] }) {
   const s = STATUS[report.status]
   const rate = passRate(report.totals)
   const security = report.stages.flatMap((st) => st.tests).filter((t) => t.category === 'security')
@@ -141,6 +141,7 @@ function Review({ report, history, origin, note }: { report: QaReport; history: 
       </section>
       {note && <p className="gl-summary">{note}</p>}
       <Problems report={report} />
+      <Recurring list={recurring} />
 
       <section className="qa-tiles" aria-label="במספרים">
         {tile(<CircleCheck size={18} aria-hidden="true" />, `${report.totals.passed}/${report.totals.tests - report.totals.skipped}`, 'בדיקות עברו', report.totals.failed ? undefined : 'ok')}
@@ -226,6 +227,28 @@ function Problems({ report }: { report: QaReport }) {
             <span className="qa-problem__head">{t.status === 'fail' ? <CircleAlert size={15} aria-hidden="true" /> : <TriangleAlert size={15} aria-hidden="true" />}<strong>{t.title}</strong></span>
             <span className="qa-problem__where">{t.stage} · {CATEGORY[t.category] ?? t.category}</span>
             {t.detail && <code className="qa-problem__detail">{t.detail}</code>}
+            {t.retest && <span className="qa-problem__retest">להרצה חוזרת באותו רגע: <code dir="ltr">{t.retest}</code></span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** Tests that keep failing across the recent runs, with the weekdays they failed on (owner, 2026-12-20: the day-filling test failed
+ *  on four Saturdays in a row and each morning showed it as a new failure). One weekday only = the test depends on the date. */
+function Recurring({ list }: { list: RecurringFailure[] }) {
+  if (list.length === 0) return null
+  return (
+    <section className="gl-surf gl-card qa-problems" aria-labelledby="qa-recurring-title">
+      <h2 className="gl-card__title" id="qa-recurring-title"><CircleAlert size={17} aria-hidden="true" />נכשלות שוב ושוב</h2>
+      <ul className="qa-problems__list">
+        {list.slice(0, 8).map((r) => (
+          <li key={r.id} className="qa-problem qa-problem--fail">
+            <span className="qa-problem__head"><CircleAlert size={15} aria-hidden="true" /><strong>{r.title}</strong></span>
+            <span className="qa-problem__where">נכשלה ב־{r.failures} מתוך {r.runs} הריצות האחרונות · ימים: {r.weekdays.join(', ')}{r.passingNow ? ' · עברה בריצה האחרונה' : ''}</span>
+            {r.sameWeekday && <code className="qa-problem__detail">נכשלת רק ביום {r.weekdays[0]}: כנראה תלויה בתאריך. להריץ אותה כאילו היום יום {r.weekdays[0]} (פקודת ההרצה החוזרת קובעת את הרגע) ולבדוק את הנתונים המדומים.</code>}
+            {r.retest && <span className="qa-problem__retest">להרצה חוזרת: <code dir="ltr">{r.retest}</code></span>}
           </li>
         ))}
       </ul>

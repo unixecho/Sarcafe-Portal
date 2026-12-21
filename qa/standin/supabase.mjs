@@ -6,6 +6,7 @@
 //   control (HTTP, test only):  POST /__qa/fault  { mode: 'none'|'down'|'slow'|'error', ms?, tables? }
 //                               POST /__qa/missing { tables: [...], functions: [...] }   (a migration that is not applied)
 //                               GET  /__qa/db/<table>        POST /__qa/reset
+import { now as qaNow, nowIso } from "../lib/clock.mjs" // the QA clock: the stand-in keeps the same time as the app server and browser
 import http from 'node:http'
 import { randomUUID, createHash, generateKeyPairSync, sign as signBytes } from 'node:crypto'
 
@@ -143,6 +144,9 @@ export async function startStandin({ port = 0, seed = () => ({}), keys = {} } = 
     sched_save_shift({ p_week_id, p_shift_id, p_date, p_start, p_end, p_preset_id, p_station_id, p_requirements, p_requests_open, p_note, p_assignees }) {
       const week = table('schedule_weeks').find((w) => w.id === p_week_id)
       if (!week) return { ok: false, reason: 'not_found' }
+      // the database's rule (024 sched_save_shift core: bad_date): a shift lies inside its week
+      const weekEnd = new Date(Date.parse(`${week.week_start}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10)
+      if (!p_date || p_date < week.week_start || p_date > weekEnd) return { ok: false, reason: 'bad_date' }
       const shifts = table('shifts')
       const id = p_shift_id ?? crypto.randomUUID()
       const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
@@ -157,7 +161,7 @@ export async function startStandin({ port = 0, seed = () => ({}), keys = {} } = 
         })())
         if (clash) return { ok: false, reason: 'conflict' }
       }
-      const row = { id, week_id: p_week_id, branch_id: week.branch_id, shift_date: p_date, start_time: p_start, end_time: p_end, preset_id: p_preset_id ?? null, station_id: p_station_id ?? null, requirements: p_requirements ?? [], requests_open: !!p_requests_open, note: p_note ?? null, updated_at: new Date().toISOString() }
+      const row = { id, week_id: p_week_id, branch_id: week.branch_id, shift_date: p_date, start_time: p_start, end_time: p_end, preset_id: p_preset_id ?? null, station_id: p_station_id ?? null, requirements: p_requirements ?? [], requests_open: !!p_requests_open, note: p_note ?? null, updated_at: nowIso() }
       const at = shifts.findIndex((s) => s.id === id)
       if (at >= 0) shifts[at] = { ...shifts[at], ...row }; else shifts.push(row)
       const all = table('shift_assignments')
@@ -232,18 +236,18 @@ export async function startStandin({ port = 0, seed = () => ({}), keys = {} } = 
       }
     })(),
     check_rate_limit({ p_key, p_max, p_window_seconds }) {
-      const now = Date.now(); const list = (state.limits.get(p_key) ?? []).filter((t) => now - t < p_window_seconds * 1000)
+      const now = qaNow(); const list = (state.limits.get(p_key) ?? []).filter((t) => now - t < p_window_seconds * 1000)
       if (list.length >= p_max) { state.limits.set(p_key, list); return false }
       list.push(now); state.limits.set(p_key, list); return true
     },
     staff_tool_usage_record({ p_staff_id, p_tool_id, p_query }) {
       if (!/^[a-z0-9-]{1,40}$/.test(p_tool_id ?? '')) throw Object.assign(new Error('invalid tool usage'), { code: '22023' })
       const rows = table('staff_tool_usage'); const hit = rows.find((r) => r.staff_id === p_staff_id && r.tool_id === p_tool_id)
-      if (hit) { hit.uses = Math.min(100000, hit.uses + 1); hit.last_used_at = new Date().toISOString() } else rows.push({ staff_id: p_staff_id, tool_id: p_tool_id, uses: 1, last_used_at: new Date().toISOString() })
+      if (hit) { hit.uses = Math.min(100000, hit.uses + 1); hit.last_used_at = nowIso() } else rows.push({ staff_id: p_staff_id, tool_id: p_tool_id, uses: 1, last_used_at: nowIso() })
       const q = (p_query ?? '').trim()
       if (q.length >= 2 && q.length <= 60) {
         const s = table('staff_tool_searches'); state.db.staff_tool_searches = s.filter((r) => !(r.staff_id === p_staff_id && r.query.toLowerCase() === q.toLowerCase()))
-        state.db.staff_tool_searches.push({ id: Date.now() + Math.random(), staff_id: p_staff_id, query: q, searched_at: new Date().toISOString() })
+        state.db.staff_tool_searches.push({ id: qaNow() + Math.random(), staff_id: p_staff_id, query: q, searched_at: nowIso() })
         const mine = state.db.staff_tool_searches.filter((r) => r.staff_id === p_staff_id).sort((a, b) => b.searched_at.localeCompare(a.searched_at)).slice(0, 5).map((r) => r.id)
         state.db.staff_tool_searches = state.db.staff_tool_searches.filter((r) => r.staff_id !== p_staff_id || mine.includes(r.id))
       }
@@ -254,7 +258,7 @@ export async function startStandin({ port = 0, seed = () => ({}), keys = {} } = 
       for (const [id, u] of Object.entries(p_usage ?? {}).slice(0, 60)) {
         if (!/^[a-z0-9-]{1,40}$/.test(id)) continue
         const n = Math.min(100000, Math.max(0, Math.round(u.n))); if (n < 1) continue
-        const at = new Date(Math.min(Number(u.t) || Date.now(), Date.now())).toISOString()
+        const at = new Date(Math.min(Number(u.t) || qaNow(), qaNow())).toISOString()
         const hit = rows.find((r) => r.staff_id === p_staff_id && r.tool_id === id)
         if (hit) { hit.uses = Math.max(hit.uses, n); hit.last_used_at = hit.last_used_at > at ? hit.last_used_at : at } else rows.push({ staff_id: p_staff_id, tool_id: id, uses: n, last_used_at: at })
       }
@@ -265,7 +269,7 @@ export async function startStandin({ port = 0, seed = () => ({}), keys = {} } = 
     kiosk_device_report({ p_slug, p_level, p_charging, p_app_version, p_web_version }) {
       const row = table('kiosk_devices').find((d) => d.slug === p_slug && d.active)
       if (!row) return { ok: false, error: 'unknown_device' }
-      const now = new Date().toISOString()
+      const now = nowIso()
       Object.assign(row, { last_seen_at: now, battery_level: p_level ?? row.battery_level, battery_charging: p_charging ?? row.battery_charging, battery_reported_at: p_level == null ? row.battery_reported_at : now, app_version: p_app_version ?? row.app_version, web_version: p_web_version ?? row.web_version })
       return { ok: true, alerted: false, settingsUpdatedAt: row.settings_updated_at }
     },
@@ -326,7 +330,7 @@ export async function startStandin({ port = 0, seed = () => ({}), keys = {} } = 
     if (path === '/auth/v1/token') {
       const b = JSON.parse(body || '{}'); const entry = [...state.tokens.entries()].find(([, u]) => u.__refresh === b.refresh_token)
       if (!entry) return json(res, 400, { error: 'invalid_grant' })
-      return json(res, 200, { access_token: entry[0], refresh_token: b.refresh_token, token_type: 'bearer', expires_in: 3600 * 24 * 365, expires_at: Math.floor(Date.now() / 1000) + 3600 * 24 * 365, user: entry[1] })
+      return json(res, 200, { access_token: entry[0], refresh_token: b.refresh_token, token_type: 'bearer', expires_in: 3600 * 24 * 365, expires_at: Math.floor(qaNow() / 1000) + 3600 * 24 * 365, user: entry[1] })
     }
     if (path.startsWith('/auth/v1/logout')) { res.writeHead(204); return res.end() }
     if (path.startsWith('/auth/v1/')) return json(res, 404, { msg: 'not in stand-in' })
@@ -384,7 +388,7 @@ export async function startStandin({ port = 0, seed = () => ({}), keys = {} } = 
         const row = { ...raw }
         const composite = uniques[name]?.[0]
         if (row.id === undefined && !(composite && composite.length > 1)) row.id = randomUUID()
-        row.created_at ??= new Date().toISOString()
+        row.created_at ??= nowIso()
         const keyCols = onConflict ?? uniqueClash(name, row)
         const existing = keyCols && table(name).find((r) => keyCols.every((c) => String(r[c]) === String(row[c])))
         if (existing) {
@@ -430,7 +434,7 @@ export async function startStandin({ port = 0, seed = () => ({}), keys = {} } = 
 /** A Supabase session cookie for the stand-in (what @supabase/ssr 0.5 reads): sb-<ref>-auth-token = "base64-" + base64url(session). */
 export function sessionCookie(url, accessToken, user, refresh) {
   const ref = new URL(url).hostname.split('.')[0]
-  const session = { access_token: accessToken, refresh_token: refresh, token_type: 'bearer', expires_in: 3600 * 24 * 365, expires_at: Math.floor(Date.now() / 1000) + 3600 * 24 * 365, user }
+  const session = { access_token: accessToken, refresh_token: refresh, token_type: 'bearer', expires_in: 3600 * 24 * 365, expires_at: Math.floor(qaNow() / 1000) + 3600 * 24 * 365, user }
   return { name: `sb-${ref}-auth-token`, value: 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url') }
 }
 

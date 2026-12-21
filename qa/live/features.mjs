@@ -6,6 +6,7 @@ import { ID } from '../standin/seed.mjs'
 import { signToken } from '../standin/supabase.mjs'
 import { OIDC_ISSUER } from './app.mjs'
 import fs from 'node:fs'
+import { now as qaNow, nowIso } from '../lib/clock.mjs'
 
 const STAFF_IDS = Object.entries(ID).filter(([k]) => !/^(gh|maor|week|shift)/.test(k)).map(([, v]) => v)
 const noLeak = (text) => { assert.ok(!STAFF_IDS.some((id) => text.includes(id)), 'a staff id leaked'); assert.notMatch(text, /@qa\.sarcafe|p256dh|fcm\.googleapis|endpoint/i, 'private data leaked') }
@@ -195,7 +196,7 @@ export function featuresStage(live) {
     assert.deepEqual(other.usage, {}, 'another person sees it')
   })
   stage.test('tu-merge', 'מכשיר ישן מצטרף פעם אחת: המספר הגבוה נשמר, איחוד כפול לא מכפיל', 'e2e', async () => {
-    const usage = { 'staff-list': { n: 5, t: Date.now() - 1000 } }
+    const usage = { 'staff-list': { n: 5, t: qaNow() - 1000 } }
     for (let i = 0; i < 2; i++) assert.status(await live().call('/api/staff/tool-usage', { method: 'POST', as: 'owner', origin: true, body: { op: 'merge', usage } }), 200)
     assert.equal((await live().call('/api/staff/tool-usage', { as: 'owner' })).json.usage['staff-list'].n, 5)
   })
@@ -216,7 +217,9 @@ export function featuresStage(live) {
 
   // ── the QA reports and the 07:00 digest (owner, 2026-11-05): GitHub posts with its own short-lived token (OIDC, lib/qa/auth.ts) —
   // only THIS repository's QA workflow on main, for our audience, unexpired, signed by the issuer's key (the stand-in plays GitHub)
-  const now = () => Math.floor(Date.now() / 1000)
+  // the QA clock, not the real one: the server judges exp/nbf by the QA clock, so a token minted on the real clock is "expired" when
+  // the calendar sweep runs this as if it were next Friday (2026-12-20, the sweep's own first find)
+  const now = () => Math.floor(qaNow() / 1000)
   const claims = (over = {}) => ({ iss: OIDC_ISSUER, aud: 'sarcafe-qa', repository: 'unixecho/Sarcafe-Portal', ref: 'refs/heads/main', workflow_ref: 'unixecho/Sarcafe-Portal/.github/workflows/qa.yml@refs/heads/main', iat: now(), nbf: now() - 5, exp: now() + 300, ...over })
   const shipped = () => JSON.parse(fs.readFileSync(new URL('../reports/latest.json', import.meta.url), 'utf8'))
   const post = (path, token, body) => live().call(path, { method: 'POST', body: body ?? {}, headers: token ? { authorization: `Bearer ${token}` } : {} })
@@ -247,7 +250,7 @@ export function featuresStage(live) {
     live().db('qa_digests').length = 0
     const runs = live().db('qa_runs')
     runs.length = 0
-    const base = { created_at: new Date().toISOString(), source: 'schedule', commit_sha: null, ref: 'main', review: {}, report: {} }
+    const base = { created_at: nowIso(), source: 'schedule', commit_sha: null, ref: 'main', review: {}, report: {} }
     runs.push({ ...base, id: randomUUID(), suite: 'dashboard', status: 'pass', totals: { tests: 120, passed: 119, failed: 0, flaky: 0, skipped: 1 } })
     runs.push({ ...base, id: randomUUID(), suite: 'kiosk', status: 'fail', totals: { tests: 40, passed: 37, failed: 3, flaky: 0, skipped: 0 } })
     const dry = await post('/api/qa/digest?dry=1', token)

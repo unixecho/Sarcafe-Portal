@@ -4,6 +4,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { pbkdf2Sync, randomBytes } from 'node:crypto'
 import { createStage, assert, skipTest } from '../lib/harness.mjs'
 import { run } from '../lib/exec.mjs'
@@ -31,7 +32,7 @@ export function kioskStaticStage(root) {
   stage.test('bundle', 'חבילת הדף נבנית: כל הקבצים, כל אחד במקום, בלי קובץ ריק', 'static', async () => {
     const out = fs.mkdtempSync(path.join(os.tmpdir(), 'kiosk-bundle-'))
     try {
-      const { assemble } = await import(path.join(root, 'scripts/assemble-kiosk-bundle.mjs'))
+      const { assemble } = await import(pathToFileURL(path.join(root, 'scripts/assemble-kiosk-bundle.mjs')).href)
       await assemble(out)
       const files = []
       const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else files.push(p) } }
@@ -129,7 +130,7 @@ public final class RemotePinTest {
   })
 
   stage.test('menu-sql', 'עורך התפריט — הפונקציה במסד הנתונים (Postgres אמיתי): שם ומחיר לפריט ולסוג, ניקוי מחיר, טיוטה בלבד כשסגור, שם ריק נדחה, נעולה לדפדפנים', 'sql', async () => {
-    const { PGlite } = await import(path.join(root, 'node_modules/@electric-sql/pglite/dist/index.js'))
+    const { PGlite } = await import(pathToFileURL(path.join(root, 'node_modules/@electric-sql/pglite/dist/index.js')).href) // a file URL: Windows refuses a bare C:\ path
     const db = new PGlite()
     try {
       await db.exec(`create role anon; create role authenticated; create role service_role;

@@ -5,6 +5,10 @@ import { createRequire } from 'node:module'
 import ts from 'typescript'
 import { createStage, assert, startChecks } from '../lib/harness.mjs'
 import { buildReport } from '../lib/report.mjs'
+import { seed, ID, fillWeekStart, weekStart, addDays } from '../standin/seed.mjs'
+import { qaShiftClock, sweepMoments, jerusalemDate, jerusalemInstant, nextDstSwitch } from '../lib/clock.mjs'
+import { createStage as createProbeStage } from '../lib/harness.mjs'
+import vm from 'node:vm'
 
 const MODULES = ['src/lib/tools/index.ts', 'src/lib/tools/search.ts', 'src/lib/tools/badges.ts', 'src/lib/team-message/rules.ts', 'src/lib/push/notice-tone.ts', 'src/lib/qa/report.ts', 'src/lib/staff/access.ts', 'src/lib/checklists/developer.ts', 'src/lib/nav/dock.ts', 'src/lib/kiosk/device-settings.ts', 'src/lib/kiosk/remote-rules.ts', 'src/lib/kiosk/pin-record.ts', 'src/lib/kiosk/stock.ts', 'src/lib/kiosk/enroll.ts', 'src/lib/kiosk/menu-edit.ts', 'src/lib/qa/digest.ts']
 
@@ -281,6 +285,117 @@ export function unitStage(root) {
     assert.ok(!m.report.QaReport.safeParse({ ...shipped, extra: 1 }).success, 'unknown key accepted')
     const huge = structuredClone(shipped); huge.review.headline = 'x'.repeat(5000)
     assert.ok(!m.report.QaReport.safeParse(huge).success, 'oversize accepted')
+    // a failing test carries the command that replays it (qa/run.mjs retest), bounded like every other string
+    // the first stage that has a test: a focused run (--tests) can leave a stage empty
+    const si = shipped.stages.findIndex((st) => st.tests?.length)
+    assert.ok(si >= 0, 'the shipped report has at least one test')
+    const withRetest = structuredClone(shipped); withRetest.stages[si].tests[0].retest = 'npm run qa -- --clock 2026-12-19T05:13:38.000Z --tests ui.day-fill --only ui --reuse-build'
+    assert.ok(m.report.QaReport.safeParse(withRetest).success, 'a retest command is accepted')
+    const longRetest = structuredClone(withRetest); longRetest.stages[si].tests[0].retest = 'x'.repeat(400)
+    assert.ok(!m.report.QaReport.safeParse(longRetest).success, 'an oversize retest command is refused')
   })
+
+  // ── Dates (owner, 2026-12-20): the day-filling test failed every Saturday for four weeks because the fixture broke a rule the
+  // database enforces. These run without the app, in a second, on every weekday and on the calendar's edges.
+  const fixtureDays = () => {
+    const days = []
+    for (let i = 0; i < 7; i++) days.push(addDays('2026-12-13', i)) // one whole week, Sunday … Saturday
+    days.push('2026-12-31', '2027-01-01', '2027-02-28', '2028-02-29', '2027-03-26', '2027-10-31', '2027-12-25')
+    for (let i = 0; i < 60; i++) days.push(addDays('2026-01-01', i * 13)) // spread over two years
+    for (const mm of sweepMoments('full', Date.parse('2026-12-19T05:13:38Z'))) days.push(jerusalemDate(Date.parse(mm.at)))
+    return [...new Set(days)]
+  }
+  stage.test('fixture-rules', 'הנתונים המדומים עומדים בכללי מסד הנתונים בכל יום בשבוע ובקצוות הלוח: משמרת בתוך השבוע שלה, שבוע מתחיל בראשון, שבוע אחד לסניף', 'regression', async () => {
+    const broken = []
+    for (const day of fixtureDays()) {
+      const db = seed({ today: day })
+      const weeks = new Map(db.schedule_weeks.map((w) => [w.id, w]))
+      const dow = (iso) => new Date(`${iso}T00:00:00Z`).getUTCDay()
+      for (const w of db.schedule_weeks) if (dow(w.week_start) !== 0) broken.push(`${day}: week ${w.week_start} does not start on Sunday`)
+      const keys = db.schedule_weeks.map((w) => `${w.branch_id}|${w.week_start}`)
+      if (new Set(keys).size !== keys.length) broken.push(`${day}: two weeks for one branch and week`)
+      if (new Set(db.schedule_weeks.map((w) => w.id)).size !== db.schedule_weeks.length) broken.push(`${day}: duplicate week ids`)
+      for (const sh of db.shifts) {
+        const w = weeks.get(sh.week_id)
+        if (!w) { broken.push(`${day}: shift ${sh.id} has no week`); continue }
+        if (w.branch_id !== sh.branch_id) broken.push(`${day}: shift ${sh.id} in another branch's week`)
+        // supabase/migrations/024_scheduling_overhaul.sql sched_save_shift: bad_date
+        if (sh.shift_date < w.week_start || sh.shift_date > addDays(w.week_start, 6)) broken.push(`${day}: shift ${sh.shift_date} outside its week ${w.week_start}`)
+      }
+      const shiftIds = new Set(db.shifts.map((x) => x.id)), staffIds = new Set(db.staff.map((x) => x.id))
+      for (const a of db.shift_assignments) if (!shiftIds.has(a.shift_id) || !staffIds.has(a.staff_id)) broken.push(`${day}: assignment to a missing shift or person`)
+      // what the tests lean on, true on every day
+      const shiftOf = (id) => db.shifts.find((x) => x.id === id)
+      const weekOf = (id) => weeks.get(shiftOf(id)?.week_id)
+      if (shiftOf(ID.shiftTodayAm)?.shift_date !== day) broken.push(`${day}: today's shift is not today`)
+      if (shiftOf(ID.shiftTomorrowAm)?.shift_date !== addDays(day, 1)) broken.push(`${day}: tomorrow's shift is not tomorrow`)
+      for (const id of [ID.shiftTodayAm, ID.shiftTodayPm, ID.shiftTomorrowAm, ID.shiftMaorTomorrow]) if (weekOf(id)?.status !== 'published') broken.push(`${day}: shift ${id} is not in a published week`)
+      if (weekOf(ID.shiftDraft)?.status !== 'draft') broken.push(`${day}: the draft shift is not in a draft week`)
+      const fill = fillWeekStart(day)
+      if (fill <= addDays(day, 1)) broken.push(`${day}: the fill week is not in the future`)
+      if (weeks.get(ID.weekDraft)?.week_start !== fill) broken.push(`${day}: the draft week is not the fill week`)
+      if (db.shifts.some((x) => x.shift_date === fill)) broken.push(`${day}: the Sunday the day-filling test fills is not empty`)
+      if (fill !== addDays(weekStart(day), 14)) broken.push(`${day}: fill week is not two weeks ahead`)
+    }
+    assert.deepEqual(broken.slice(0, 8), [], `fixture breaks a database rule (${fixtureDays().length} days checked):`)
+  }, { retry: false })
+
+  stage.test('qa-clock', 'שעון ה־QA: כל הדפדפן והשרת זזים יחד, תאריך מערך לא זז, Intl ותתי־מחלקות של Date עובדים; רגעי הסריקה נכונים', 'regression', async () => {
+    // the patch in a fresh realm, the way the browser and the server get it
+    const ctx = vm.createContext({})
+    const real = Date.now()
+    vm.runInContext(`(${qaShiftClock.toString()})(${3 * 86_400_000})`, ctx)
+    const r = vm.runInContext(`({
+      now: Date.now(), made: new Date().getTime(), fixed: new Date(0).getTime(), parsed: new Date('2026-01-01T00:00:00Z').getTime(),
+      inst: new Date() instanceof Date, str: typeof Date(), sub: (() => { class X extends Date { k() { return 1 } } const x = new X(); return x.k() === 1 && x instanceof X && x instanceof Date })(),
+      intl: new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(), json: JSON.stringify(new Date(0)) })`, ctx)
+    const days = (ms) => Math.round((ms - real) / 86_400_000)
+    assert.equal(days(r.now), 3, 'Date.now() moved 3 days')
+    assert.equal(days(r.made), 3, 'new Date() moved 3 days')
+    assert.equal(r.fixed, 0, 'new Date(0) did not move')
+    assert.equal(r.parsed, Date.parse('2026-01-01T00:00:00Z'), 'a parsed date did not move')
+    assert.ok(r.inst && r.sub && r.str === 'string', 'instanceof, subclasses and Date() keep working')
+    assert.equal(r.intl, new Date(real + 3 * 86_400_000).toISOString().slice(0, 10), 'Intl without a date uses the QA clock')
+    assert.equal(r.json, '"1970-01-01T00:00:00.000Z"', 'JSON of a date')
+    // the sweep's moments, from the Saturday the failure was found
+    const from = Date.parse('2026-12-19T05:13:38Z')
+    const quick = sweepMoments('quick', from)
+    assert.deepEqual(quick.map((x) => new Date(x.at).getTime() > from), [true, true, true], 'every moment is in the future')
+    const dowJ = (x) => new Date(`${jerusalemDate(Date.parse(x.at))}T00:00:00Z`).getUTCDay()
+    assert.deepEqual(quick.map(dowJ), [5, 6, 0], 'quick: Friday, Saturday, Sunday (Jerusalem)')
+    const midnight = quick[2]
+    assert.equal(new Date(midnight.at).getUTCDay(), 6, 'Sunday 00:30 in Jerusalem is still Saturday in UTC')
+    const full = sweepMoments('full', from)
+    assert.deepEqual([...new Set(full.filter((x) => x.key.startsWith('dow')).map(dowJ))].sort(), [0, 1, 2, 3, 4, 5], 'full: the six other weekdays')
+    assert.ok(full.some((x) => x.key === 'month') && full.some((x) => x.key === 'dst'), 'full: a new month and a daylight-saving switch')
+    assert.equal(nextDstSwitch('2026-12-19'), '2027-03-26', 'Israel moves to summer time on Friday 26/03/2027')
+    assert.equal(new Date(jerusalemInstant('2027-07-01', 0, 30)).toISOString(), '2027-06-30T21:30:00.000Z', 'summer: 00:30 Jerusalem is 21:30 UTC the day before')
+  }, { retry: false })
+
+  // The sweep's own first find (2026-12-20): qa-auth minted GitHub's token with the REAL clock while the app judged it by the QA
+  // clock, so on "next Friday" the token was already expired. A test or the stand-in that means "now" must read the QA clock
+  // (qa/lib/clock.mjs now()/nowIso()); the real clock is only for durations (t0, started) or with a "real clock:" note saying why.
+  stage.test('clock-reads', 'בדיקות האפליקציה והנתונים המדומים קוראים את שעון ה־QA, לא את השעון האמיתי (מלבד מדידת זמן)', 'regression', async () => {
+    const offenders = []
+    for (const dir of ['qa/live', 'qa/standin']) {
+      for (const f of fs.readdirSync(path.join(root, dir)).filter((n) => n.endsWith('.mjs'))) {
+        fs.readFileSync(path.join(root, dir, f), 'utf8').split(/\r?\n/).forEach((line, i) => {
+          if (!/Date\.now\(\)|new Date\(\)/.test(line) || /^\s*\/\//.test(line)) return
+          if (/\b(t0|started)\b|real clock:/.test(line)) return
+          offenders.push(`${dir}/${f}:${i + 1}: ${line.trim().slice(0, 120)}`)
+        })
+      }
+    }
+    assert.deepEqual(offenders, [], `reads the real clock where it means "now" (use now()/nowIso() from qa/lib/clock.mjs):\n${offenders.join('\n')}`)
+  })
+  stage.test('sweep-optout', 'בדיקה שיוצאת מסריקת התאריכים חייבת לכתוב למה; בלי סיבה הסוויטה נעצרת', 'regression', async () => {
+    const probe = createProbeStage('probe', 'probe')
+    let threw = null
+    try { probe.test('x', 'x', 'unit', async () => {}, { sweep: false }) } catch (err) { threw = String(err.message) }
+    assert.match(threw ?? '', /without a sweepReason/, 'leaving the sweep without a reason stops the suite')
+    probe.test('y', 'y', 'unit', async () => {}, { sweep: false, sweepReason: 'timing' })
+    probe.test('z', 'z', 'unit', async () => {})
+    assert.deepEqual(probe.list().map((t) => [t.id, t.sweep]), [['probe.y', false], ['probe.z', true]], 'tests are in the sweep unless they say otherwise')
+  }, { retry: false })
   return stage
 }
