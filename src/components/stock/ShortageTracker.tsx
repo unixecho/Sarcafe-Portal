@@ -63,7 +63,7 @@ export default function ShortageTracker({ branches, initialOpen, initialBranch }
   const card = (r: StockReport) => (
     <div key={r.id} className="stk-report" data-report={r.status}>
       <div className="stk-report__top"><strong>{r.name}</strong>{r.status === 'ordered' ? <Pill tiny tone="ok">הוזמן</Pill> : <Pill tiny tone={r.level === 'out' ? 'bad' : undefined}>{LEVEL_LABEL[r.level]}</Pill>}</div>
-      <p className="stk-report__meta">{[r.category, `${r.lastBy}, ${agoHe(r.lastAt)}`, r.times > 1 ? `דווח ${r.times} פעמים` : null, r.status === 'ordered' && r.orderedAt ? `הוזמן ${agoHe(r.orderedAt)}` : null].filter(Boolean).join(' · ')}</p>
+      <p className="stk-report__meta" suppressHydrationWarning>{[r.category, `${r.lastBy}, ${agoHe(r.lastAt)}`, r.times > 1 ? `דווח ${r.times} פעמים` : null, r.status === 'ordered' && r.orderedAt ? `הוזמן ${agoHe(r.orderedAt)}` : null].filter(Boolean).join(' · ')}</p>
       {r.note && <p className="stk-report__note">{r.note}</p>}
       <div className="stk-actions">
         {r.status === 'open'
@@ -125,7 +125,7 @@ export default function ShortageTracker({ branches, initialOpen, initialBranch }
               <div className="gl-surf stk-list">{closed.map((r) => (
                 <div key={r.id} className="stk-report">
                   <div className="stk-report__top"><strong>{r.name}</strong><Pill tiny tone="ok">הגיע</Pill></div>
-                  <p className="stk-report__meta">{nameOf.get(r.branchId)} · דווח על ידי {r.by}{r.closedAt && ` · הגיע ${agoHe(r.closedAt)}`}</p>
+                  <p className="stk-report__meta" suppressHydrationWarning>{nameOf.get(r.branchId)} · דווח על ידי {r.by}{r.closedAt && ` · הגיע ${agoHe(r.closedAt)}`}</p>
                   <div className="stk-actions"><button type="button" className="gl-chip gl-chip--soft" disabled={busy} onClick={() => void mark([r.id], 'open', `${r.name}: חזר לרשימה`)}><RotateCcw size={16} aria-hidden="true" />בעצם עדיין חסר</button></div>
                 </div>
               ))}</div>

@@ -1,26 +1,31 @@
 'use client'
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Check, CheckCircle2, MapPin, Plus, Search, Trash2, X } from 'lucide-react'
+import { Check, CheckCircle2, MapPin, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import SheetShell from '@/components/SheetShell'
 import Pill from '@/components/glass/Pill'
 import Seg from '@/components/glass/Seg'
 import { glassToast } from '@/components/glass/toast'
 import { haptic } from '@/lib/haptics'
 import { agoHe, highlight, norm } from '@/lib/text/fold'
-import { LEVEL_LABEL, MAX_LINES, MAX_NAME, MAX_NOTE, cleanText, popularStock, searchStock, stockTree, type StockCatalog, type StockItem, type StockLevel } from '@/lib/stock/search'
+import { LEVEL_LABEL, MAX_LINES, MAX_NAME, MAX_NOTE, cleanText, popularStock, searchStock, stockTree, weightOf, type StockCatalog, type StockItem, type StockLevel } from '@/lib/stock/search'
+import { categoryPicture, itemPicture } from '@/lib/stock/picture'
 import type { StockBranch, StockReport } from '@/lib/stock/types'
 import { api, messageOf } from './api'
+import { CategoryHead, CategoryTile, ItemTile, Pic, useOpenCategory } from './tiles'
 import './stock.css'
 
 // Reporting what ran out (owner, 2027-01-01: easy, intuitive, fast). Three taps for the common case: type "ח", tap חלב, send.
-// Typing replaces the catalog with the ranked matches (Enter takes the first); without typing there are the common items and the
-// categories. A tap adds the item as "נגמר"; the list at the bottom opens to change it to "עומד להיגמר" or add a note. The send
-// button names the branch, always.
+// Made for people who do not like phones (owner, same day): everything is a big tile with a picture, the most common items first, then
+// every category at once (nothing scrolls sideways); a category opens to all its items, already grouped. Typing replaces all that with
+// the ranked matches (Enter takes the first). A tap adds the item as "נגמר"; "עריכה" at the bottom changes it to "עומד להיגמר" or adds
+// a note. The send button names the branch, always.
 
 type Line = { key: string; itemId: string | null; name: string; level: StockLevel; note: string }
 const BRANCH_KEY = 'sarcafe.stock-branch'
-const COMMON = 'common'
+
+/** "חלב, מים…": what is inside, for someone who does not know where to look. */
+const examples = (items: StockItem[]) => [...items].sort((a, b) => weightOf(b) - weightOf(a)).slice(0, 2).map((i) => i.name).join(', ')
 
 type Answer = { open: StockReport[]; sent?: number }
 const call = (method: 'GET' | 'POST' | 'DELETE', body?: unknown) => api<Answer>('/api/staff/shortages', method, body)
@@ -32,7 +37,7 @@ export default function ShortageReporter({ catalog, branches, initialOpen, fixed
   const [open, setOpen] = useState(initialOpen)
   const [q, setQ] = useState('')
   const [active, setActive] = useState(0)
-  const [cat, setCat] = useState(COMMON)
+  const { openId, openCategory, closeCategory } = useOpenCategory()
   const [lines, setLines] = useState<Line[]>([])
   const [tray, setTray] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -100,6 +105,7 @@ export default function ShortageReporter({ catalog, branches, initialOpen, fixed
       setLines([])
       setTray(false)
       setQ('')
+      if (openId) closeCategory()
       haptic()
       glassToast(data.sent === 1 ? `הדיווח נשלח: ${here.name}` : `${data.sent} דיווחים נשלחו: ${here.name}`, 'ok')
     } catch (cause) { glassToast(messageOf(cause, 'הדיווח לא נשלח. נסו שוב.'), 'bad') } finally { setBusy(false) }
@@ -111,20 +117,15 @@ export default function ShortageReporter({ catalog, branches, initialOpen, fixed
     catch (cause) { glassToast(messageOf(cause, 'הביטול לא הצליח. נסו שוב.'), 'bad') } finally { setBusy(false) }
   }
 
+  const pictureOfLine = (l: Line) => itemPicture(catalog.items.find((i) => i.id === l.itemId) ?? { name: l.name }, catalog)
   const state = (item: StockItem) => {
     const report = reportOf.get(item.id)
     return report ? <Pill tiny tone={report.status === 'ordered' ? 'ok' : 'quiet'}>{report.status === 'ordered' ? 'הוזמן' : 'כבר דווח'}</Pill> : null
   }
-  const itemRow = (item: StockItem) => (
-    <li key={item.id}>
-      <button type="button" className="stk-row" aria-pressed={has(item.id)} onClick={() => toggle(item)}>
-        <span className="stk-row__copy"><strong>{item.name}</strong></span>
-        {state(item)}
-        <span className="stk-row__mark" aria-hidden="true">{has(item.id) ? <Check size={17} strokeWidth={3} /> : <Plus size={17} />}</span>
-      </button>
-    </li>
-  )
-  const shown = tree.find((t) => t.category.id === cat)
+  const tile = (item: StockItem) => <ItemTile key={item.id} picture={itemPicture(item, catalog)} name={item.name} on={has(item.id)} note={state(item)} onClick={() => toggle(item)} />
+  const shown = tree.find((t) => t.category.id === openId)
+  const itemsOf = (t: (typeof tree)[number]) => [...t.items, ...t.groups.flatMap((g) => g.items)]
+  const picked = (t: (typeof tree)[number]) => itemsOf(t).filter((i) => has(i.id)).length
 
   return (
     <div className="stk">
@@ -153,6 +154,7 @@ export default function ShortageReporter({ catalog, branches, initialOpen, fixed
           <div className="gl-surf stk-list" role="listbox" id={`${uid}-list`} aria-label="פריטים שנמצאו">
             {results.map((item, i) => (
               <button key={item.id} type="button" role="option" id={`${uid}-opt-${i}`} tabIndex={-1} aria-selected={i === active} className={`stk-row${i === active ? ' is-active' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => takeResult(i)}>
+                <Pic of={itemPicture(item, catalog)} />
                 <span className="stk-row__copy">
                   <strong>{highlight(item.name, typed).map((p, n) => (p.m ? <mark key={n}>{p.t}</mark> : <span key={n}>{p.t}</span>))}</strong>
                   <small>{categoryName.get(item.categoryId)}</small>
@@ -169,28 +171,38 @@ export default function ShortageReporter({ catalog, branches, initialOpen, fixed
             )}
           </div>
         ) : <p className="gl-note">ממשיכים להקליד…</p>
+      ) : shown ? (
+        <>
+          <CategoryHead key={shown.category.id} picture={categoryPicture(shown.category)} name={shown.category.name} back="לכל הקטגוריות" onBack={closeCategory} />
+          {shown.items.length > 0 && <div className="stk-tiles">{shown.items.map(tile)}</div>}
+          {shown.groups.filter((g) => g.items.length).map((g) => (
+            <section key={g.category.id} className="stk-group" aria-label={g.category.name}>
+              <h3 className="gl-label">{g.category.name}</h3>
+              <div className="stk-tiles">{g.items.map(tile)}</div>
+            </section>
+          ))}
+          {!itemsOf(shown).length && <p className="gl-note">אין עדיין פריטים כאן. אפשר לכתוב למעלה מה נגמר.</p>}
+        </>
       ) : (
         <>
-          <div className="stk-cats" role="group" aria-label="קטגוריות">
-            <button type="button" className={`gl-chip${cat === COMMON ? ' is-on' : ' gl-chip--soft'}`} aria-pressed={cat === COMMON} onClick={() => setCat(COMMON)}>נפוצים</button>
-            {tree.map((t) => <button key={t.category.id} type="button" className={`gl-chip${cat === t.category.id ? ' is-on' : ' gl-chip--soft'}`} aria-pressed={cat === t.category.id} onClick={() => setCat(t.category.id)}>{t.category.name}</button>)}
-          </div>
-          {shown ? (
-            <>
-              {shown.items.length > 0 && <ul className="gl-surf stk-list">{shown.items.map(itemRow)}</ul>}
-              {shown.groups.filter((g) => g.items.length).map((g) => (
-                <section key={g.category.id} className="stk-group" aria-label={g.category.name}>
-                  <h2 className="gl-label">{g.category.name}</h2>
-                  <ul className="gl-surf stk-list">{g.items.map(itemRow)}</ul>
-                </section>
+          <section className="stk-group" aria-labelledby={`${uid}-common`}>
+            <h2 id={`${uid}-common`} className="gl-label">הכי נפוצים</h2>
+            <div className="stk-tiles">{popularStock(catalog, 6).map(tile)}</div>
+          </section>
+          <section className="stk-group" aria-labelledby={`${uid}-cats`}>
+            <h2 id={`${uid}-cats`} className="gl-label">כל הקטגוריות</h2>
+            <div className="stk-catgrid">
+              {tree.filter((t) => itemsOf(t).length).map((t) => (
+                <CategoryTile key={t.category.id} picture={categoryPicture(t.category)} name={t.category.name} hint={examples(itemsOf(t))} onClick={() => openCategory(t.category.id)}
+                  badge={picked(t) > 0 ? <Pill tiny>{picked(t)}<span className="sr-only"> נבחרו</span></Pill> : null} />
               ))}
-              {!shown.items.length && !shown.groups.some((g) => g.items.length) && <p className="gl-note">אין עדיין פריטים בקטגוריה הזו. אפשר להקליד את שם הפריט בחיפוש.</p>}
-            </>
-          ) : <ul className="gl-surf stk-list" data-common="">{popularStock(catalog).map(itemRow)}</ul>}
+              <CategoryTile picture={null} name="משהו אחר" hint="כותבים מה נגמר" onClick={() => { input.current?.focus(); window.scrollTo(0, 0) }} />
+            </div>
+          </section>
         </>
       )}
 
-      {here && !typed && (
+      {here && !typed && !shown && (
         <section className="stk-group" aria-labelledby={`${uid}-open`}>
           <h2 id={`${uid}-open`} className="gl-label">כבר דווח ב{here.name}{reports.length > 0 && <> <Pill tiny>{reports.length}</Pill></>}</h2>
           {reports.length === 0 ? (
@@ -200,7 +212,7 @@ export default function ShortageReporter({ catalog, branches, initialOpen, fixed
               {reports.map((r) => (
                 <div key={r.id} className="stk-report">
                   <div className="stk-report__top"><strong>{r.name}</strong>{r.status === 'ordered' ? <Pill tiny tone="ok">הוזמן</Pill> : <Pill tiny tone={r.level === 'out' ? 'bad' : undefined}>{LEVEL_LABEL[r.level]}</Pill>}</div>
-                  <p className="stk-report__meta">{r.lastBy} · {agoHe(r.lastAt)}{r.times > 1 && ` · דווח ${r.times} פעמים`}</p>
+                  <p className="stk-report__meta" suppressHydrationWarning>{r.lastBy} · {agoHe(r.lastAt)}{r.times > 1 && ` · דווח ${r.times} פעמים`}</p>
                   {r.note && <p className="stk-report__note">{r.note}</p>}
                   {r.mine && <div className="stk-actions"><button type="button" className="gl-chip gl-chip--soft" disabled={busy} onClick={() => void takeBack(r)}>ביטול הדיווח שלי</button></div>}
                 </div>
@@ -215,7 +227,7 @@ export default function ShortageReporter({ catalog, branches, initialOpen, fixed
           <div className="stk-spacer" aria-hidden="true" />
           <div className="gl-savebar" role="region" aria-label="הרשימה לשליחה">
             <button type="button" className="stk-tray" onClick={() => setTray(true)} aria-haspopup="dialog">
-              <strong>{lines.length === 1 ? 'פריט אחד' : `${lines.length} פריטים`} · עריכה</strong>
+              <strong>{lines.length === 1 ? 'פריט אחד' : `${lines.length} פריטים`}<span className="stk-tray__edit"><Pencil size={13} aria-hidden="true" />עריכה</span></strong>
               <small>{lines.map((l) => l.name).join(', ')}</small>
             </button>
             <button type="button" className="stk-send press" disabled={busy || !here} onClick={() => void send()}>{busy ? 'שולח…' : here ? `שליחה ל${here.name}` : 'בחרו סניף למעלה'}</button>
@@ -226,9 +238,10 @@ export default function ShortageReporter({ catalog, branches, initialOpen, fixed
       <SheetShell open={tray && lines.length > 0} onClose={() => setTray(false)} labelledBy={`${uid}-tray`} className="gl-sheet">
         <div className="stk-sheet">
           <h2 id={`${uid}-tray`}>מה נשלח{here ? ` ל${here.name}` : ''}</h2>
+          <p>נשאר עוד קצת? בחרו ״{LEVEL_LABEL.low}״.</p>
           {lines.map((l) => (
             <div key={l.key} className="stk-line">
-              <div className="stk-line__top"><strong>{l.name}</strong><button type="button" className="stk-icon" aria-label={`הסרת ${l.name}`} onClick={() => drop(l.key)}><Trash2 size={19} aria-hidden="true" /></button></div>
+              <div className="stk-line__top"><Pic of={pictureOfLine(l)} /><strong>{l.name}</strong><button type="button" className="stk-icon" aria-label={`הסרת ${l.name}`} onClick={() => drop(l.key)}><Trash2 size={19} aria-hidden="true" /></button></div>
               <Seg fill label={`מצב: ${l.name}`} value={l.level} onChange={(v) => edit(l.key, { level: v as StockLevel })} items={[{ value: 'out', label: LEVEL_LABEL.out }, { value: 'low', label: LEVEL_LABEL.low }]} />
               <input className="ki-input" value={l.note} maxLength={MAX_NOTE} onChange={(e) => edit(l.key, { note: e.target.value })} placeholder="הערה, אם צריך" aria-label={`הערה: ${l.name}`} />
             </div>

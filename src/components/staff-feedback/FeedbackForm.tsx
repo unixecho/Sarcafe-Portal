@@ -45,7 +45,7 @@ export default function FeedbackForm({ initial }: { initial: StaffFeedback[] }) 
             <div key={f.id} className="stk-report">
               <div className="stk-report__top"><strong>{FEEDBACK_LABEL[f.kind]}</strong><Pill tiny tone={f.status === 'done' ? 'ok' : 'quiet'}>{FEEDBACK_STATUS[f.status]}</Pill></div>
               <p className="stk-report__note">{f.message}</p>
-              <p className="stk-report__meta">{agoHe(f.createdAt)}</p>
+              <p className="stk-report__meta" suppressHydrationWarning>{agoHe(f.createdAt)}</p>
             </div>
           ))}</div>
         </section>

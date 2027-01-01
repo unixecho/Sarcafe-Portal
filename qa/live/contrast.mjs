@@ -1,6 +1,7 @@
 // Readability audit: every piece of text on screen against the real pixels behind it (photo, glass, blur included).
 // The text is hidden, the screen is captured, and each text's colour is compared with the worst 10% of the pixels behind it.
-// WCAG AA: 4.5:1, or 3:1 for large text. Text under the dock's fade or under an open menu is not "being read" and is skipped.
+// WCAG AA: 4.5:1, or 3:1 for large text. Text under the dock's fade or under an open menu is not "being read" and is skipped;
+// nor is a line that a box with hidden overflow cuts off completely (the third line of a two-line hint, 2027-01-01).
 
 const GATHER = () => {
   const out = []
@@ -22,12 +23,15 @@ const GATHER = () => {
     const m = cs.color.startsWith('color(') ? [nums[0] * 255, nums[1] * 255, nums[2] * 255, nums[3] ?? 1] : nums
     const alpha = (m[3] ?? 1) * op
     if (alpha < 0.05) continue
+    const clips = []
+    for (let e = el; e && e !== document.body; e = e.parentElement) if (/hidden|clip/.test(getComputedStyle(e).overflowY)) clips.push(e.getBoundingClientRect())
     const range = document.createRange()
     range.selectNodeContents(n)
     for (const r of range.getClientRects()) {
       const x0 = Math.max(0, r.left), y0 = Math.max(0, r.top), x1 = Math.min(innerWidth, r.right), y1 = Math.min(innerHeight, r.bottom)
       if (x1 - x0 < 3 || y1 - y0 < 4) continue
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2
+      if (clips.some((q) => y0 >= q.bottom - 1 || y1 <= q.top + 1)) continue
       if (cy > dockTop - 34 && !el.closest('.gl-dock, .gl-toasts')) continue
       const inCard = cards.find((q) => cx > q.left && cx < q.right && cy > q.top && cy < q.bottom)
       if (inCard && !el.closest('.lg-menu-card')) continue

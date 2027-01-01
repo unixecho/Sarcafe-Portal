@@ -10,7 +10,7 @@ import { qaShiftClock, sweepMoments, jerusalemDate, jerusalemInstant, nextDstSwi
 import { createStage as createProbeStage } from '../lib/harness.mjs'
 import vm from 'node:vm'
 
-const MODULES = ['src/lib/text/fold.ts', 'src/lib/features/rules.ts', 'src/lib/stock/search.ts', 'src/lib/stock/access.ts', 'src/lib/tools/index.ts', 'src/lib/tools/search.ts', 'src/lib/tools/badges.ts', 'src/lib/team-message/rules.ts', 'src/lib/push/notice-tone.ts', 'src/lib/qa/report.ts', 'src/lib/staff/access.ts', 'src/lib/checklists/developer.ts', 'src/lib/nav/dock.ts', 'src/lib/kiosk/device-settings.ts', 'src/lib/kiosk/remote-rules.ts', 'src/lib/kiosk/pin-record.ts', 'src/lib/kiosk/stock.ts', 'src/lib/kiosk/enroll.ts', 'src/lib/kiosk/menu-edit.ts', 'src/lib/qa/digest.ts']
+const MODULES = ['src/lib/text/fold.ts', 'src/lib/features/rules.ts', 'src/lib/stock/search.ts', 'src/lib/stock/picture.ts', 'src/lib/stock/access.ts', 'src/lib/tools/index.ts', 'src/lib/tools/search.ts', 'src/lib/tools/badges.ts', 'src/lib/team-message/rules.ts', 'src/lib/push/notice-tone.ts', 'src/lib/qa/report.ts', 'src/lib/staff/access.ts', 'src/lib/checklists/developer.ts', 'src/lib/nav/dock.ts', 'src/lib/kiosk/device-settings.ts', 'src/lib/kiosk/remote-rules.ts', 'src/lib/kiosk/pin-record.ts', 'src/lib/kiosk/stock.ts', 'src/lib/kiosk/enroll.ts', 'src/lib/kiosk/menu-edit.ts', 'src/lib/qa/digest.ts']
 
 function load(root) {
   const out = path.join(root, 'qa/.cache/unit')
@@ -26,7 +26,7 @@ function load(root) {
   }
   const req = createRequire(path.join(out, 'x.js'))
   const get = (rel) => req(`./${rel.replace(/\.ts$/, '.js')}`)
-  return { tools: get('src/lib/tools/index.ts'), search: get('src/lib/tools/search.ts'), badges: get('src/lib/tools/badges.ts'), rules: get('src/lib/team-message/rules.ts'), tone: get('src/lib/push/notice-tone.ts'), report: get('src/lib/qa/report.ts'), dock: get('src/lib/nav/dock.ts'), features: get('src/lib/features/rules.ts'), shortages: { ...get('src/lib/stock/search.ts'), ...get('src/lib/stock/access.ts') }, remote: { ...get('src/lib/kiosk/remote-rules.ts'), ...get('src/lib/kiosk/pin-record.ts') }, digest: get('src/lib/qa/digest.ts'), stock: get('src/lib/kiosk/stock.ts'), enroll: get('src/lib/kiosk/enroll.ts'), menuEdit: get('src/lib/kiosk/menu-edit.ts') }
+  return { tools: get('src/lib/tools/index.ts'), search: get('src/lib/tools/search.ts'), badges: get('src/lib/tools/badges.ts'), rules: get('src/lib/team-message/rules.ts'), tone: get('src/lib/push/notice-tone.ts'), report: get('src/lib/qa/report.ts'), dock: get('src/lib/nav/dock.ts'), features: get('src/lib/features/rules.ts'), shortages: { ...get('src/lib/stock/search.ts'), ...get('src/lib/stock/access.ts'), ...get('src/lib/stock/picture.ts') }, remote: { ...get('src/lib/kiosk/remote-rules.ts'), ...get('src/lib/kiosk/pin-record.ts') }, digest: get('src/lib/qa/digest.ts'), stock: get('src/lib/kiosk/stock.ts'), enroll: get('src/lib/kiosk/enroll.ts'), menuEdit: get('src/lib/kiosk/menu-edit.ts') }
 }
 
 export function unitStage(root) {
@@ -132,6 +132,30 @@ export function unitStage(root) {
     const many = { ...catalog, items: Array.from({ length: 1000 }, (_, i) => ({ ...catalog.items[i % 52], id: String(i), name: `${catalog.items[i % 52].name} ${i}` })) }
     const t0 = performance.now(); for (let i = 0; i < 20; i++) q.searchStock('חלב ש', many)
     assert.ok((performance.now() - t0) / 20 < 40, 'slower than 40 ms on 1,000 items')
+  })
+  stage.test('stock-pictures', 'לכל פריט וקטגוריה יש תמונה לפי השם, ופריט חדש מקבל הצעה נכונה למקום שלו', 'unit', async () => {
+    const q = m.shortages
+    const raw = stockSeed()
+    const catalog = { categories: raw.categories.map((c) => ({ id: c.id, parentId: c.parent_id, name: c.name, order: c.sort_order })), items: raw.items.map((i) => ({ id: i.id, categoryId: i.category_id, name: i.name, keywords: i.keywords, order: i.sort_order, popularity: i.popularity, reports: 0 })) }
+    const pic = (name) => q.itemPicture({ name }, catalog).photo
+    const plain = catalog.items.filter((i) => q.itemPicture(i, catalog).photo === 'box').map((i) => i.name)
+    assert.deepEqual(plain, [], 'items with only the plain box:')
+    assert.deepEqual(catalog.categories.filter((c) => !c.parentId && q.categoryPicture(c).photo === 'box').map((c) => c.name), [], 'categories with only the plain box:')
+    const wanted = { חלב: 'milk', 'חלב שקדים': 'almond-milk', מים: 'water', עוגיות: 'cookies', פיצות: 'pizza', 'אריזות לפיצה': 'pizza-box', 'שקיות זבל': 'bin-bags', כפפות: 'gloves', קשים: 'straws', 'קולה זירו': 'cola', 'מיץ תפוזים': 'juice', 'גלידת וניל': 'ice-cream', 'כוסות לאייסים': 'ice-cup', 'מכסים לאייסים': 'ice-lid', 'קפה נטול קפאין': 'decaf', 'כדורי שוקולד': 'chocolate-balls', 'אבקה לשוקו': 'hot-chocolate', 'שוקולד מריר': 'chocolate', 'פולי קפה': 'coffee-beans', 'שלט לדלת': 'box' }
+    assert.deepEqual(Object.entries(wanted).filter(([n, i]) => pic(n) !== i).map(([n, i]) => `${n}: wanted ${i}, got ${pic(n)}`), [], 'pictures:')
+    // two things on the list never look the same, not even the small and large cups
+    const seen = new Map()
+    for (const i of catalog.items) { const p = q.itemPicture(i, catalog), k = p.photo; seen.set(k, [...(seen.get(k) ?? []), i.name]) }
+    assert.deepEqual([...seen.values()].filter((l) => l.length > 1), [], 'items that share a photo:')
+    // every photo is in the app, is a real WebP and is small enough for a phone on a weak signal
+    const photos = q.PHOTOS.map((name) => { const file = path.join(root, 'public', 'stock', `${name}.webp`); return { name, bytes: fs.existsSync(file) ? fs.readFileSync(file) : null } })
+    assert.deepEqual(photos.filter((f) => !f.bytes || f.bytes.subarray(8, 12).toString() !== 'WEBP' || f.bytes.length > 40_000).map((f) => f.name), [], 'photos missing, broken or too heavy:')
+    const sources = fs.readFileSync(path.join(root, 'public', 'stock', 'SOURCES.md'), 'utf8')
+    assert.deepEqual(q.PHOTOS.filter((name) => !sources.includes(`| ${name} |`)), [], 'photos without a recorded source:')
+    assert.deepEqual(['כוסות קטנות', 'כוסות גדולות', 'כוסות'].map((n) => q.itemPicture({ name: n }).photo), ['paper-cup-small', 'paper-cup', 'paper-cup'])
+    const where = (name) => catalog.categories.find((c) => c.id === q.guessPlace(name, catalog))?.name ?? null
+    const places = { 'קולה זירו': 'פחיות', 'מיץ תפוזים': 'מיצים ותה קר', 'חלב קוקוס': 'חלב רגיל', 'כוסות לשייק': 'כוסות ומכסים', 'סוכר קנים': 'סוכר וממתיקים', 'פיצה אישית': 'כריכים, טוסטים ופיצות', 'חלה לשבת': null, 'ברגים': null, '': null }
+    assert.deepEqual(Object.entries(places).filter(([n, p]) => where(n) !== p).map(([n, p]) => `${n}: wanted ${p}, got ${where(n)}`), [], 'suggested places:')
   })
   stage.test('stock-access', 'חוסרים: עובד/ת מדווח/ת בסניף שלו/ה, מנהל/ת עוקב/ת בסניף שלו/ה, בעלים ומפתח/ת בכולם; פניות: בעלים ומפתח/ת בלבד', 'security', async () => {
     const a = m.shortages

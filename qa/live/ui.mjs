@@ -716,7 +716,7 @@ export function uiStage(live, metrics) {
       assert.equal(s.status, 200)
       const input = p.getByRole('combobox')
       await input.fill('ח')
-      assert.match(await p.getByRole('option').first().innerText(), /^חלב\n/, 'first suggestion for ח')
+      assert.equal(await p.getByRole('option').first().locator('strong').innerText(), 'חלב', 'first suggestion for ח')
       await input.press('Enter')
       assert.equal(await input.inputValue(), '', 'ready for the next item')
       await input.fill('כוסות גד')
@@ -739,6 +739,95 @@ export function uiStage(live, metrics) {
       assert.deepEqual(s.errors, [], 'page errors:')
     } finally { await s.close() }
   })
+  stage.test('shortage-tiles', 'דיווח בלי להקליד: תמונות, כל הקטגוריות על המסך, קטגוריה נפתחת ונסגרת גם ב״חזרה״ של הטלפון, והבחירה נשמרת', 'e2e', async () => {
+    const s = await open('dana', '/staff/shortages', { width: 360 })
+    try {
+      const p = s.page
+      const tile = (name) => p.locator('.stk-tile', { has: p.getByText(name, { exact: true }) })
+      const cats = p.locator('.stk-catgrid .stk-cat')
+      assert.equal(await cats.count(), 8, 'seven categories and "something else"')
+      assert.ok(await cats.evaluateAll((list) => list.every((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height >= 60 })), 'every category is on the screen, and large')
+      const noPhoto = () => p.locator('.stk-tile, .stk-cat').evaluateAll(async (list) => {
+        const bad = []
+        for (const el of list) { const img = el.querySelector('.stk-pic img'); if (img) await img.decode().catch(() => {}); if (!(img ? img.naturalWidth : el.querySelector('.stk-pic--write'))) bad.push(el.textContent) }
+        return bad
+      })
+      assert.deepEqual(await noPhoto(), [], 'tiles without a real photo:')
+      await cats.filter({ hasText: 'שתייה קרה' }).click()
+      await p.getByRole('heading', { name: 'שתייה קרה' }).waitFor()
+      assert.deepEqual(await noPhoto(), [], 'items without a real photo:')
+      assert.deepEqual((await auditScreen(p)).failures.map((f) => `${f.text} ${f.ratio}`), [], 'contrast in an open category:')
+      await tile('סודה').click()
+      assert.equal(await tile('סודה').getAttribute('aria-pressed'), 'true')
+      await p.goBack()
+      await cats.first().waitFor()
+      assert.match(p.url(), /\/staff\/shortages$/, 'back stays on the page')
+      assert.match(await cats.filter({ hasText: 'שתייה קרה' }).innerText(), /1/, 'the category shows that something in it was picked')
+      await cats.filter({ hasText: 'ניקיון וציוד' }).click()
+      await tile('כפפות').click()
+      await p.getByRole('button', { name: 'לכל הקטגוריות' }).click()
+      await cats.first().waitFor()
+      await p.getByRole('region', { name: 'הרשימה לשליחה' }).getByRole('button', { name: /שליחה/ }).click()
+      await p.locator('.gl-toast--ok').waitFor({ timeout: 8000 })
+      const mine = live().db('stock_reports').filter((r) => r.reported_by === ID.dana && r.status === 'open').map((r) => r.item_name)
+      assert.ok(mine.includes('סודה') && mine.includes('כפפות'), `stored: ${mine}`)
+      await cats.filter({ hasText: 'משהו אחר' }).click()
+      assert.ok(await p.getByRole('combobox').evaluate((el) => el === document.activeElement), '"something else" goes to the text box')
+      assert.ok((await overflowX(p)) <= 0, 'horizontal overflow')
+      assert.deepEqual(s.errors, [], 'page errors:')
+    } finally { await s.close() }
+  })
+  stage.test('catalog-simple', 'ניהול הרשימה בלי ידע טכני: שם בלבד והמקום מוצע, אין כפילויות, הסרה עם ביטול, והסרת קטגוריה שואלת קודם', 'e2e', async () => {
+    const s = await open('owner', '/owner/shortages/catalog', { width: 360 })
+    try {
+      const p = s.page
+      const sheet = p.getByRole('dialog')
+      const tile = (name) => p.locator('.stk-tile', { has: p.getByText(name, { exact: true }) })
+      const closed = () => sheet.waitFor({ state: 'detached', timeout: 8000 })
+      const item = (name) => live().db('stock_items').find((i) => i.name === name)
+      await p.getByRole('button', { name: 'הוספת פריט חדש' }).click()
+      await sheet.getByLabel('איך קוראים לו?').fill('חלב')
+      await sheet.getByText('חלב כבר נמצא ברשימה').waitFor()
+      await sheet.getByLabel('איך קוראים לו?').fill('קולה זירו')
+      await sheet.getByText('שתייה קרה › פחיות').waitFor()
+      await p.waitForTimeout(900) // the sheet has finished sliding up: text is measured against the pixels behind it
+      assert.deepEqual((await auditScreen(p)).failures.map((f) => `${f.text} ${f.ratio}`), [], 'contrast in the sheet:')
+      await sheet.getByRole('button', { name: 'הוספה לרשימה' }).click()
+      await closed()
+      assert.equal(live().db('stock_categories').find((c) => c.id === item('קולה זירו').category_id).name, 'פחיות')
+      await p.locator('.stk-cat', { hasText: 'שתייה קרה' }).click()
+      await tile('קולה זירו').click()
+      await sheet.getByRole('button', { name: 'שינוי המקום' }).click()
+      await sheet.getByRole('button', { name: 'ניקיון וציוד' }).click()
+      await sheet.getByRole('button', { name: 'קופה', exact: true }).click()
+      await sheet.getByRole('button', { name: 'שמירה' }).click()
+      await closed()
+      assert.equal(live().db('stock_categories').find((c) => c.id === item('קולה זירו').category_id).name, 'קופה', 'moved')
+      await tile('סודה').click()
+      await sheet.getByRole('button', { name: 'הסרה מהרשימה' }).click()
+      await closed()
+      assert.equal(item('סודה').active, false)
+      await p.getByRole('button', { name: 'ביטול ההסרה' }).click()
+      await tile('סודה').waitFor({ timeout: 8000 })
+      assert.equal(item('סודה').active, true, 'back in the list')
+      await p.getByRole('button', { name: 'לכל הקטגוריות' }).click()
+      await p.getByRole('button', { name: 'קטגוריה חדשה' }).click()
+      await sheet.getByLabel('איך קוראים לה?').fill('גלידות')
+      await sheet.getByRole('button', { name: 'הוספה', exact: true }).click()
+      await closed()
+      await p.getByRole('heading', { name: 'גלידות' }).waitFor()
+      await p.getByRole('button', { name: 'שינוי', exact: true }).click()
+      await sheet.getByRole('button', { name: 'הסרת הקטגוריה' }).click()
+      await sheet.getByText('להסיר את ״גלידות״?').waitFor()
+      assert.ok(live().db('stock_categories').find((c) => c.name === 'גלידות').active, 'nothing removed before the answer')
+      await sheet.getByRole('button', { name: 'כן, להסיר' }).click()
+      await closed()
+      await p.locator('.stk-cat', { hasText: 'שתייה קרה' }).waitFor()
+      assert.equal(live().db('stock_categories').find((c) => c.name === 'גלידות').active, false)
+      assert.ok((await overflowX(p)) <= 0, 'horizontal overflow')
+      assert.deepEqual(s.errors, [], 'page errors:')
+    } finally { await s.close() }
+  }, { retry: false })
   stage.test('three-branches', 'שלושה סניפים: השורה העליונה נשארת בתוך המסך, והחלפת סניף נפתחת כתפריט ועובדת', 'e2e', async () => {
     const branches = live().db('branches')
     const third = { ...branches.find((b) => b.slug === 'maor'), id: ID.talmei, slug: 'talmei-elazar', name: { he: 'תלמי אלעזר', en: 'Talmei Elazar' }, public_listed: false, created_at: '2027-01-01T00:00:00Z' }
@@ -763,6 +852,20 @@ export function uiStage(live, metrics) {
         } finally { await s.close() }
       }
     } finally { branches.splice(branches.indexOf(third), 1) }
+  })
+  stage.test('minute-apart', 'טלפון שהשעון שלו מקדים בכמה דקות: "לפני X דק׳" לא שובר את מסכי החוסרים והפניות', 'e2e', async () => {
+    live().db('staff_feedback').push({ id: randomUUID(), staff_id: ID.dana, staff_name: 'דנה', branch_id: ID.gh, kind: 'request', message: 'אפשר עוד מגבות?', status: 'new', created_at: nowIso() })
+    const problems = []
+    await Promise.all([['dana', '/staff/shortages'], ['dana', '/staff/feedback'], ['owner', '/owner/shortages'], ['owner', '/owner/staff-feedback']].map(async ([who, url]) => {
+      const s = await live().page(who)
+      try {
+        await s.page.addInitScript(() => { const now = Date.now.bind(Date); Date.now = () => now() + 4 * 60_000 })
+        await s.page.goto(live().base + url, { waitUntil: 'networkidle' })
+        if (!(await s.page.locator('.stk-report__meta').count())) problems.push(`${url}: nothing with a time on the screen`)
+        if (s.errors.length) problems.push(`${url}: ${s.errors[0]}`)
+      } finally { await s.close() }
+    }))
+    assert.deepEqual(problems, [], 'problems:')
   })
   stage.test('shortage-track', 'הבעלים: כל הסניפים במסך אחד, הוזמן והגיע בלחיצה, וההיסטוריה נטענת', 'e2e', async () => {
     const s = await open('owner', '/owner/shortages')

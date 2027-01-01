@@ -36,7 +36,7 @@ export default function FeedbackInbox({ initial }: { initial: StaffFeedback[] })
           <div key={f.id} className="stk-report">
             <div className="stk-report__top"><strong>{f.name}</strong><Pill tiny tone={f.kind === 'problem' ? 'bad' : 'quiet'}>{FEEDBACK_LABEL[f.kind]}</Pill>{f.status === 'new' && <Pill tiny>חדש</Pill>}{f.status === 'done' && <Pill tiny tone="ok">טופל</Pill>}</div>
             <p className="stk-report__note">{f.message}</p>
-            <p className="stk-report__meta">{[f.branch, agoHe(f.createdAt)].filter(Boolean).join(' · ')}</p>
+            <p className="stk-report__meta" suppressHydrationWarning>{[f.branch, agoHe(f.createdAt)].filter(Boolean).join(' · ')}</p>
             <div className="stk-actions">
               {f.status === 'new' && <button type="button" className="gl-chip gl-chip--soft" disabled={busy} onClick={() => void mark(f, 'seen', 'סומן כנקרא')}><Eye size={16} aria-hidden="true" />נקרא</button>}
               {f.status !== 'done' ? <button type="button" className="gl-chip gl-chip--soft" disabled={busy} onClick={() => void mark(f, 'done', 'סומן כטופל. נשלח עדכון למי שכתב')}><Check size={16} aria-hidden="true" />טופל</button>

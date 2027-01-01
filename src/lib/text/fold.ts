@@ -55,7 +55,7 @@ export function highlight(text: string, q: string): { t: string; m: boolean }[] 
   return parts
 }
 
-/** "לפני 5 דק׳". */
+/** "לפני 5 דק׳". The server and the phone may be a minute apart: the element that shows it needs suppressHydrationWarning. */
 export function agoHe(iso: string, now = Date.now()): string {
   const minutes = Math.max(0, Math.round((now - Date.parse(iso)) / 60000))
   if (!Number.isFinite(minutes)) return ''

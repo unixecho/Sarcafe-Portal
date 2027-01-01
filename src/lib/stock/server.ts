@@ -94,12 +94,15 @@ export async function loadHistory(service: Service, branchIds: string[], viewer:
   }
 }
 
+export type ShortageNews = { id: string; name: string; level: StockLevel; times: number; again: boolean }
 export type SubmitLine = { itemId: string | null; name?: string; level: StockLevel; note?: string }
 
-/** Sends one list. Returns what the owners should be told about: items that were not waiting already, or went from "low" to "out". */
+/** Sends one list. `news` = what to alert about: every report (owner, 2027-01-01: "whenever something is reported as חסר"), an item that
+ *  is already waiting included (`again`). Only the same person sending the same thing twice within ten minutes is not news: the
+ *  database does not count that either (a double tap, a retry after a lost answer). */
 export async function submitReports(service: Service, me: StaffIdentity, branch: StockBranch, lines: SubmitLine[]) {
-  const before = await service.from('stock_reports').select('id, level').eq('branch_id', branch.id).in('status', ['open', 'ordered'])
-  const levels = new Map(((before.data ?? []) as { id: string; level: StockLevel }[]).map((r) => [r.id, r.level]))
+  const before = await service.from('stock_reports').select('id, level, times_reported').eq('branch_id', branch.id).in('status', ['open', 'ordered'])
+  const waiting = new Map(((before.data ?? []) as { id: string; level: StockLevel; times_reported: number }[]).map((r) => [r.id, r]))
   const { data, error } = await service.rpc('stock_report_submit', {
     p_branch_id: branch.id,
     p_staff_id: me.id,
@@ -110,23 +113,28 @@ export async function submitReports(service: Service, me: StaffIdentity, branch:
     if (error.code === '22023') throw new ApiError(409, 'catalog_changed', 'הרשימה השתנתה בינתיים. רעננו את העמוד ונסו שוב.')
     throw new ApiError(503, 'unavailable', 'הדיווח לא נשלח. נסו שוב.')
   }
-  const results = (Array.isArray(data) ? data : []) as { id: string; name: string; level: StockLevel; is_new: boolean }[]
-  const news = results.filter((r) => r.is_new || (levels.get(r.id) === 'low' && r.level === 'out'))
-  return { results, news }
+  const results = (Array.isArray(data) ? data : []) as { id: string; name: string; level: StockLevel; is_new: boolean; times: number }[]
+  const news = new Map<string, ShortageNews>()
+  for (const r of results) {
+    const was = waiting.get(r.id)
+    if (r.is_new || !was || r.times > was.times_reported || (was.level === 'low' && r.level === 'out')) news.set(r.id, { id: r.id, name: r.name, level: r.level, times: r.times, again: news.get(r.id)?.again ?? !r.is_new })
+  }
+  return { results, news: [...news.values()] }
 }
 
-/** The owners, the developer and the branch's general manager hear about a new shortage (never the person who reported it). */
-export async function notifyShortage(service: Service, me: StaffIdentity, branch: StockBranch, news: { id: string; name: string; level: StockLevel }[]) {
+/** The owners, the developer and the branch's general manager hear about every report, their own included
+ *  (the owner reported from their own account and expected the alert). */
+export async function notifyShortage(service: Service, me: StaffIdentity, branch: StockBranch, news: ShortageNews[]) {
   if (!news.length) return
   const { data, error } = await service.from('staff').select('id, role, badge, branch_id, email').eq('active', true).limit(300)
   if (error) { console.error('shortage alert: recipients', error.code); return }
   const people = (data ?? []) as { id: string; role: string | null; badge: string | null; branch_id: string | null; email: string | null }[]
-  const recipients = people.filter((p) => p.id !== me.id && canTrackBranch(p, branch.id))
+  const recipients = people.filter((p) => canTrackBranch(p, branch.id))
   if (!recipients.length) return
   const who = me.first_name || me.display_name || 'עובד/ת'
   const rows = recipients.map((p) => ({
-    branch_id: branch.id, staff_id: p.id, kind: 'stock.report', title: `חוסרים ב${branch.name}`, body: `${summarizeLines(news)} (${who})`,
-    link: { url: `/owner/shortages?branch=${branch.slug}` }, dedupe_key: `stock.report:${news[0]!.id}:${news.map((n) => n.level[0]).join('')}`,
+    branch_id: branch.id, staff_id: p.id, kind: 'stock.report', title: `חוסרים ב${branch.name}`, body: `${summarizeLines(news.map((n) => ({ level: n.level, name: n.again ? `${n.name} (שוב)` : n.name })))} · ${who}`,
+    link: { url: `/owner/shortages?branch=${branch.slug}` }, dedupe_key: `stock.report:${news[0]!.id}:${news.map((n) => `${n.level[0]}${n.times}`).join('')}`,
   }))
   const insert = await service.from('schedule_notifications').upsert(rows, { onConflict: 'staff_id,dedupe_key', ignoreDuplicates: true })
   if (insert.error) console.error('shortage alert: insert', insert.error.code)
