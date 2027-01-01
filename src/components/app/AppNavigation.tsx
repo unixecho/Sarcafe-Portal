@@ -3,52 +3,66 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useFeatures } from '@/components/app/FeaturesContext'
+import type { FeatureKey } from '@/lib/features/rules'
 import { SoonText } from '@/components/app/DashboardSections'
 import {
   Accessibility,
   Bell,
+  Boxes,
   CalendarClock,
   ChevronDown,
   ClipboardCheck,
   ClipboardList,
+  Coffee,
   History,
   House,
   Link2,
   Menu,
   MessageCircle,
+  MessageSquareText,
   MonitorSmartphone,
   Receipt,
+  Settings,
   ShoppingBag,
   Sparkles,
   Star,
   Tablet,
+  ToggleRight,
   UserPlus,
   UserRound,
   Users,
   X,
 } from 'lucide-react'
 
-type Item = { href: string; label: string; icon: typeof House; /** not open yet: shown, says why, and is not a link */ soon?: string }
+type Item = { href: string; label: string; icon: typeof House; /** not open yet: shown, says why, and is not a link */ soon?: string; /** shown only while the owner has this part on */ feature?: FeatureKey }
 type Group = { label: string; items: Item[] }
 
 const STAFF_GROUPS: Group[] = [
   { label: 'המשמרת שלי', items: [
     { href: '/staff', label: 'בית', icon: House },
-    { href: '/staff/schedule', label: 'משמרות ובקשות', icon: CalendarClock },
-    { href: '/staff/checklists', label: 'צ׳קליסט למשמרת', icon: ClipboardCheck },
+    { href: '/staff/shortages', label: 'דיווח על חוסרים', icon: Boxes },
+    { href: '/staff/schedule', label: 'משמרות ובקשות', icon: CalendarClock, feature: 'schedule' },
+    { href: '/staff/checklists', label: 'צ׳קליסט למשמרת', icon: ClipboardCheck, feature: 'checklists' },
+    { href: '/staff/workshop', label: 'סדנת קפה', icon: Coffee },
     { href: '/pos', label: 'העמדה שלי', icon: Receipt, soon: 'בפסטיבל הבא :)' },
   ] },
   { label: 'החשבון', items: [
     { href: '/staff/profile', label: 'הפרופיל שלי', icon: UserRound },
+    { href: '/staff/feedback', label: 'בקשה או משוב', icon: MessageSquareText },
+    { href: '/staff/settings', label: 'הגדרות', icon: Settings },
   ] },
 ]
 
 const OWNER_GROUPS: Group[] = [
   { label: 'ניהול היום', items: [
     { href: '/owner/dashboard', label: 'לוח הבקרה', icon: House },
-    { href: '/owner/schedule', label: 'סידור עבודה', icon: CalendarClock },
+    { href: '/owner/shortages', label: 'חוסרים בסניפים', icon: Boxes },
+    { href: '/owner/schedule', label: 'סידור עבודה', icon: CalendarClock, feature: 'schedule' },
     { href: '/owner/staff', label: 'העובדים שלי', icon: Users },
-    { href: '/owner/checklists', label: 'צ׳קליסטים ודיווחים', icon: ClipboardCheck },
+    { href: '/owner/checklists', label: 'צ׳קליסטים ודיווחים', icon: ClipboardCheck, feature: 'checklists' },
+    { href: '/owner/staff-feedback', label: 'פניות מהצוות', icon: MessageSquareText },
+    { href: '/owner/app', label: 'מה העובדים רואים', icon: ToggleRight },
   ] },
   { label: 'שירות', items: [
     { href: '/staff/pos', label: 'הזמנות מהירות', icon: ShoppingBag },
@@ -71,7 +85,8 @@ const OWNER_GROUPS: Group[] = [
 export default function AppNavigation() {
   const pathname = usePathname()
   const owner = pathname.startsWith('/owner')
-  const groups = owner ? OWNER_GROUPS : STAFF_GROUPS
+  const { features } = useFeatures()
+  const groups = (owner ? OWNER_GROUPS : STAFF_GROUPS).map((g) => ({ ...g, items: g.items.filter((i) => !i.feature || features[i.feature]) }))
   const [open, setOpen] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
 
@@ -135,7 +150,7 @@ export default function AppNavigation() {
             </section>
           ))}
         </nav>
-        <div className="app-nav__hint"><Bell size={15} aria-hidden="true" /><span>עדכונים נשארים זמינים במסך הבית ובלוח המשמרות.</span></div>
+        <div className="app-nav__hint"><Bell size={15} aria-hidden="true" /><span>{features.schedule ? 'עדכונים נשארים זמינים במסך הבית ובלוח המשמרות.' : 'עדכונים נשארים זמינים במסך הבית.'}</span></div>
       </div>
     </div>
   )

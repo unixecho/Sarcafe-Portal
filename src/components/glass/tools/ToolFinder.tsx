@@ -18,6 +18,12 @@ const COMMON: Record<'op' | 'manager' | 'staff', string[]> = {
   manager: ['הודעה לצוות', 'החלפה', 'אזל', 'חוסרים'],
   staff: ['החלפה', 'אילוץ', 'פתיחה', 'תלוש', 'מי עובד'],
 }
+/** The suggested words while the schedule and the checklists are off: what there is to do now. */
+const COMMON_OFF: Record<'op' | 'manager' | 'staff', string[]> = {
+  op: ['חוסרים', 'פניות מהצוות', 'הודעה לצוות', 'אזל', 'תלוש'],
+  manager: ['חוסרים', 'הודעה לצוות', 'אזל', 'תפריט'],
+  staff: ['חוסרים', 'סדנה', 'בקשה', 'תלוש'],
+}
 type Row = { key: string; hit: Hit; section?: string }
 
 function Marked({ text, q }: { text: string; q: string }) {
@@ -71,7 +77,7 @@ export default function ToolFinder({ placeholder = 'חיפוש כלי…' }: { p
   useEffect(() => { if (open) document.getElementById(`${uid}-opt-${active}`)?.scrollIntoView({ block: 'nearest' }) }, [active, open, uid])
 
   const primary = ctx.roles.includes('op') ? 'op' : ctx.roles.includes('manager') ? 'manager' : 'staff'
-  const chips = trimmed ? [] : queries.length ? queries : COMMON[primary]
+  const chips = trimmed ? [] : queries.length ? queries : (ctx.features && !ctx.features.schedule ? COMMON_OFF : COMMON)[primary]
   const listId = `${uid}-list`
 
   function pick(row: Row | undefined) {

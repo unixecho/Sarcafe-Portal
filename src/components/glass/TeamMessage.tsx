@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Input } from 'glisse'
 import { BellOff, CircleAlert, Megaphone, RefreshCw, Send, Users } from 'lucide-react'
+import { useFeatures } from '@/components/app/FeaturesContext'
 import { MAX_TEXT, summaryLine } from '@/lib/team-message/rules'
 import type { MessagePlan, PlanShift } from '@/lib/team-message/server'
 import Seg from './Seg'
@@ -23,7 +24,9 @@ export default function TeamMessage({ branches }: { branches: { slug: string; na
   const slug = shared && branches.some((b) => b.slug === shared.slug) ? shared.slug : ownSlug
   const [plan, setPlan] = useState<MessagePlan | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [audience, setAudience] = useState<'all' | 'shift'>('shift')
+  // no schedule, no shift to write to (lib/features): the message goes to the whole team
+  const { features } = useFeatures()
+  const [audience, setAudience] = useState<'all' | 'shift'>(features.schedule ? 'shift' : 'all')
   const [day, setDay] = useState(0)
   const [shiftId, setShiftId] = useState<string | null>(null)
   const [person, setPerson] = useState<string>('*')
@@ -97,10 +100,10 @@ export default function TeamMessage({ branches }: { branches: { slug: string; na
     <section className="gl-surf gl-card" id="team-message" aria-labelledby="team-message-title" style={{ scrollMarginTop: 84 }}>
       <h2 className="gl-card__title" id="team-message-title"><Megaphone size={17} aria-hidden="true" />הודעה מהירה לצוות</h2>
       {ownSwitch && <Seg fill label="סניף" value={slug} onChange={setOwnSlug} items={branches.map((b) => ({ value: b.slug, label: b.name }))} />}
-      <Seg fill label="למי לשלוח" value={audience} onChange={(v) => setAudience(v as 'all' | 'shift')} items={[{ value: 'all', label: 'כל הצוות' }, { value: 'shift', label: 'משמרת מסוימת' }]} />
+      {features.schedule && <Seg fill label="למי לשלוח" value={audience} onChange={(v) => setAudience(v as 'all' | 'shift')} items={[{ value: 'all', label: 'כל הצוות' }, { value: 'shift', label: 'משמרת מסוימת' }]} />}
 
       {state === 'error' && (
-        <p className="gl-note gl-note--bad" role="alert"><CircleAlert size={16} aria-hidden="true" />לא הצלחנו לטעון את המשמרות. <button type="button" className="gl-chip gl-chip--soft" onClick={() => void load(slug)}><RefreshCw size={14} aria-hidden="true" />לנסות שוב</button></p>
+        <p className="gl-note gl-note--bad" role="alert"><CircleAlert size={16} aria-hidden="true" />{features.schedule ? 'לא הצלחנו לטעון את המשמרות.' : 'לא הצלחנו לטעון את הצוות.'} <button type="button" className="gl-chip gl-chip--soft" onClick={() => void load(slug)}><RefreshCw size={14} aria-hidden="true" />לנסות שוב</button></p>
       )}
 
       {/* while the team and the shifts load: the same strip and chips, shimmering (no "loading…" sentence) */}
@@ -156,7 +159,7 @@ export default function TeamMessage({ branches }: { branches: { slug: string; na
 
       <Input id="team-message-text" aria-label="תוכן ההודעה" icon={<Megaphone size={17} />} maxLength={MAX_TEXT} placeholder="למשל: מגיע משלוח חלב בבוקר" value={text} onValueChange={setText} onKeyDown={(e) => { if (e.key === 'Enter') void send() }} />
       <div className="gl-wrap" aria-label="תבניות">
-        {TEMPLATES.map((t) => <button key={t} type="button" className="gl-chip gl-chip--soft" onClick={() => setText(t)}>{t}</button>)}
+        {TEMPLATES.filter((x) => (features.checklists || !/צ׳קליסט/.test(x)) && (features.schedule || !/משמרת/.test(x))).map((t) => <button key={t} type="button" className="gl-chip gl-chip--soft" onClick={() => setText(t)}>{t}</button>)}
       </div>
       {state === 'loading'
         ? <p className="gl-summary" aria-live="polite"><span className="sk gl-sk-line" aria-hidden="true" /><span className="sr-only">טוען את הצוות והמשמרות…</span></p>

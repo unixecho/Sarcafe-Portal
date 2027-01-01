@@ -707,5 +707,141 @@ export function uiStage(live, metrics) {
       assert.ok(worst < 600, `worst frame ${Math.round(worst)} ms`)
     } finally { await s.close() }
   }, { retry: false, sweep: false, sweepReason: 'frame times under 4x CPU slowdown: performance, not dates' })
+
+  // ── the shortages and the quiet app (owner, 2027-01-01)
+  stage.test('shortage-report', 'דיווח בשלוש פעולות: "ח" מציע חלב, Enter מוסיף, שליחה; והסל, ההערה והרמה עובדים', 'e2e', async () => {
+    const s = await open('dana', '/staff/shortages')
+    try {
+      const p = s.page
+      assert.equal(s.status, 200)
+      const input = p.getByRole('combobox')
+      await input.fill('ח')
+      assert.match(await p.getByRole('option').first().innerText(), /^חלב\n/, 'first suggestion for ח')
+      await input.press('Enter')
+      assert.equal(await input.inputValue(), '', 'ready for the next item')
+      await input.fill('כוסות גד')
+      await p.getByRole('option').first().click()
+      await input.fill('ברגים למדף')
+      await p.getByRole('option', { name: /הוספת/ }).click()
+      const bar = p.getByRole('region', { name: 'הרשימה לשליחה' })
+      assert.match(await bar.innerText(), /3 פריטים/)
+      assert.match(await bar.innerText(), /שליחה לגבעת חביבה/, 'the button names the branch')
+      await bar.getByRole('button', { name: /עריכה/ }).click()
+      const sheet = p.getByRole('dialog')
+      await sheet.getByLabel('הערה: חלב').fill('נשאר קרטון אחד')
+      await sheet.getByRole('button', { name: 'הסרת ברגים למדף' }).click()
+      await sheet.getByRole('button', { name: /שליחה/ }).click()
+      await p.locator('.gl-toast--ok').waitFor({ timeout: 8000 })
+      const mine = live().db('stock_reports').filter((r) => r.reported_by === ID.dana && r.status === 'open').map((r) => r.item_name)
+      assert.ok(mine.includes('חלב') && mine.includes('כוסות חד״פ גדולות') && !mine.includes('ברגים למדף'), `stored: ${mine}`)
+      assert.match(await p.locator('main').innerText(), /נשאר קרטון אחד/, 'the report is listed')
+      assert.ok((await overflowX(p)) <= 0, 'horizontal overflow')
+      assert.deepEqual(s.errors, [], 'page errors:')
+    } finally { await s.close() }
+  })
+  stage.test('three-branches', 'שלושה סניפים: השורה העליונה נשארת בתוך המסך, והחלפת סניף נפתחת כתפריט ועובדת', 'e2e', async () => {
+    const branches = live().db('branches')
+    const third = { ...branches.find((b) => b.slug === 'maor'), id: ID.talmei, slug: 'talmei-elazar', name: { he: 'תלמי אלעזר', en: 'Talmei Elazar' }, public_listed: false, created_at: '2027-01-01T00:00:00Z' }
+    branches.push(third)
+    try {
+      for (const width of [360, 390]) {
+        const s = await open('owner', '/owner/dashboard', { width })
+        try {
+          const p = s.page
+          const boxes = await p.evaluate(() => [...document.querySelector('.gl-top__bar').children].map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.right] }).sort((a, b) => a[0] - b[0]))
+          for (let i = 1; i < boxes.length; i++) assert.ok(boxes[i][0] >= boxes[i - 1][1] - 1, `${width}px: parts of the top bar overlap`)
+          assert.ok((await overflowX(p)) <= 0, 'horizontal overflow')
+          if (width === 390) {
+            await p.locator('.gl-top__pick').click()
+            await p.waitForTimeout(600)
+            const card = await p.locator('.gl-top__branch .lg-menu-card').boundingBox()
+            assert.ok(card && card.x >= 0 && card.x + card.width <= width, `the branch menu leaves the screen: ${JSON.stringify(card)}`)
+            await p.getByRole('menuitem', { name: 'תלמי אלעזר' }).click()
+            await p.locator('.gl-top__pick', { hasText: 'תלמי אלעזר' }).waitFor({ timeout: 8000 })
+          }
+          assert.deepEqual(s.errors, [], 'page errors:')
+        } finally { await s.close() }
+      }
+    } finally { branches.splice(branches.indexOf(third), 1) }
+  })
+  stage.test('shortage-track', 'הבעלים: כל הסניפים במסך אחד, הוזמן והגיע בלחיצה, וההיסטוריה נטענת', 'e2e', async () => {
+    const s = await open('owner', '/owner/shortages')
+    try {
+      const p = s.page
+      const row = p.locator('.stk-report', { hasText: 'נשאר קרטון אחד' })
+      await row.getByRole('button', { name: 'הוזמן' }).click()
+      await p.locator('.stk-report[data-report="ordered"]', { hasText: 'חלב' }).waitFor({ timeout: 8000 })
+      await p.locator('.stk-report[data-report="ordered"]', { hasText: 'חלב' }).getByRole('button', { name: 'הגיע' }).click()
+      await p.locator('.stk-report', { hasText: 'נשאר קרטון אחד' }).waitFor({ state: 'detached', timeout: 8000 })
+      await p.locator('.lg-tab', { hasText: 'היסטוריה' }).click()
+      await p.locator('.stk-top li').first().waitFor({ timeout: 8000 })
+      assert.match(await p.locator('main').innerText(), /חלב/)
+      assert.deepEqual(s.errors, [], 'page errors:')
+    } finally { await s.close() }
+  })
+  stage.test('new-screens', 'המסכים החדשים: נפתחים לכל תפקיד, קריאים (AA) בחמשת המראות, בלי גלילה לצדדים ב־360 פיקסלים', 'a11y', async () => {
+    const problems = []
+    live().db('staff_feedback').push({ id: randomUUID(), staff_id: ID.dana, staff_name: 'דנה', branch_id: ID.gh, kind: 'problem', message: 'המסך נתקע', status: 'new', created_at: nowIso() })
+    for (const [who, urls] of [['dana', ['/staff/shortages', '/staff/feedback', '/staff/settings']], ['owner', ['/owner/shortages', '/owner/shortages/catalog', '/owner/staff-feedback', '/owner/app']]]) {
+      for (const look of LOOKS) {
+        setLook(live, who, look)
+        for (const url of urls) {
+          const s = await open(who, url, { width: 360 })
+          try {
+            if (s.status !== 200) problems.push(`${who} ${url}: ${s.status}`)
+            const over = await overflowX(s.page)
+            if (over > 0) problems.push(`${url} ${look}: ${over} px sideways`)
+            await s.page.waitForTimeout(250)
+            for (const f of (await auditScreen(s.page)).failures) problems.push(`${url} ${look}: "${f.text}" ${f.ratio}:1`)
+            if (s.errors.length) problems.push(`${url}: ${s.errors[0]}`)
+          } finally { await s.close() }
+        }
+      }
+      setLook(live, who, 'glass')
+    }
+    assert.deepEqual(problems.slice(0, 12), [], `${problems.length} problems:`)
+  }, { timeout: 240_000, retry: false, sweep: false, sweepReason: 'contrast and sideways scroll in five looks: colours and layout, not dates' })
+  stage.test('quiet-app', 'כשהסידור והצ׳קליסטים כבויים: בית העובד/ת פשוט, הסרגל בלי לשוניות שלהם, והבעלים מכבה ומפעיל מהמסך', 'e2e', async () => {
+    const o = await open('owner', '/owner/app')
+    try {
+      for (const name of [/סידור עבודה/, /צ׳קליסטים/]) { await o.page.getByRole('switch', { name }).click(); await o.page.locator('.gl-toast--ok').first().waitFor({ timeout: 8000 }); await o.page.waitForTimeout(700) }
+      const s = await open('dana', '/staff')
+      try {
+        const text = await s.page.locator('body').innerText()
+        assert.match(text, /דיווח על חוסרים/)
+        assert.notMatch(text, /צ׳קליסט|סידור עבודה|משמרות/, 'a part that is off is on the screen')
+        const tabs = await s.page.locator('.gl-dock .lg-tab').allInnerTexts()
+        assert.equal(tabs.length, 5, `dock: ${tabs}`)
+        assert.deepEqual(s.errors, [], 'page errors:')
+      } finally { await s.close() }
+      const d = await open('owner', '/owner/dashboard')
+      try {
+        assert.match(await d.page.locator('main').innerText(), /חוסרים בגבעת חביבה/, 'the shortages card on the owner dashboard')
+        assert.deepEqual(d.errors, [], 'page errors:')
+      } finally { await d.close() }
+    } finally {
+      await o.close()
+      for (const feature of ['schedule', 'checklists']) await live().call('/api/owner/features', { method: 'PATCH', as: 'owner', origin: true, body: { feature, enabled: true } })
+    }
+  })
+  stage.test('native-app', 'בתוך אפליקציית iOS/Android שלנו: כניסה בקוד בלי כפתור Google, בלי הצעות התקנה, ושער ההתראות של הדפדפן לא חוסם', 'e2e', async () => {
+    const ua = 'Mozilla/5.0 (Linux; Android 16; Pixel 9 Build/BP2A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36'
+    for (const native of [true, false]) {
+      const s = await live().page(null, { width: 390, userAgent: native ? `${ua} SarcafeStaffApp/0.1` : ua.replace('; wv', '') })
+      try {
+        await s.page.goto(`${live().base}/login?next=/staff`, { waitUntil: 'networkidle' })
+        await s.page.waitForTimeout(400)
+        assert.equal(await s.page.getByRole('button', { name: 'המשך עם Google' }).count(), native ? 0 : 1, `Google button, native=${native}`)
+        assert.equal(await s.page.locator('[aria-controls="quick-login-panel"]').getAttribute('aria-expanded'), String(native), `code panel, native=${native}`)
+      } finally { await s.close() }
+      const d = await live().page('dana', { width: 390, userAgent: native ? `${ua} SarcafeStaffApp/0.1` : ua.replace('; wv', '') })
+      try {
+        await d.page.goto(`${live().base}/staff/settings`, { waitUntil: 'networkidle' })
+        await d.page.waitForTimeout(600)
+        const text = await d.page.locator('body').innerText()
+        if (native) { assert.match(text, /הגדרות/); assert.notMatch(text, /הוספה למסך הבית|התקנת אפליקציה/, 'an install hint inside the app'); assert.deepEqual(d.errors, [], 'page errors:') }
+      } finally { await d.close() }
+    }
+  })
   return stage
 }

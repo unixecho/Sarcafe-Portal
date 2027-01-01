@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, ChevronDown } from 'lucide-react'
 import AuthHandoff, { GoogleG } from '@/components/AuthHandoff'
+import { isNativeApp } from '@/lib/push/client'
 import PublicBackdrop from '@/components/PublicBackdrop'
 import LogoMark from '@/components/LogoMark'
 import QuickLogin from '@/components/auth/QuickLogin'
@@ -29,6 +30,8 @@ export default function LoginPage() {
   const [handoffOpen, setHandoffOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [quickOpen, setQuickOpen] = useState(false)
+  const [native, setNative] = useState(false)
+  useEffect(() => { if (isNativeApp()) { setNative(true); setQuickOpen(true) } }, [])
   const [next, setNext] = useState<string | null>(null)
   const t = useT()
 
@@ -78,6 +81,8 @@ export default function LoginPage() {
             <p style={{ margin: '4px 0 0', color: 'var(--text-faint)', fontSize: '0.85rem' }}>כניסה</p>
           </header>
 
+          {/* Google refuses to sign in inside an app's own web view: the store app opens with the personal code. */}
+          {!native && (
           <button
             type="button"
             className="press"
@@ -101,6 +106,7 @@ export default function LoginPage() {
             <GoogleG />
             המשך עם Google
           </button>
+          )}
 
           {error && !handoffOpen && (
             <p role="alert" style={{ margin: 0, color: 'var(--danger)', fontSize: '0.85rem' }}>

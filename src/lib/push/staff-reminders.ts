@@ -33,6 +33,7 @@ import { shortageCount, shortageTitle } from '@/lib/checklists/gaps'
 import { KIND_LABELS } from '@/lib/checklists/types'
 import { dayLabel } from '@/lib/checklists/window'
 import { wallClockNow } from '@/lib/shifts/time'
+import { getStaffFeatures } from '@/lib/features/server'
 import type { WallClock } from '@/lib/shifts/types'
 import {
   addIsoDays,
@@ -431,6 +432,7 @@ async function requestReminders(service: Service, clocks: Map<string, BranchCloc
  *  target week, however many times the schedule is re-published. Never throws. */
 export async function announceRequestsOpen(weekId: string, service: Service = createServiceRoleClient()): Promise<number> {
   try {
+    if (!(await getStaffFeatures()).schedule) return 0 // the schedule is switched off: nobody is asked for requests
     const { data: week } = await service.from('schedule_weeks').select('branch_id, week_start, status').eq('id', weekId).maybeSingle()
     if (!week || week.status !== 'published') return 0
     const branchId = week.branch_id as string
@@ -462,14 +464,18 @@ export async function announceRequestsOpen(weekId: string, service: Service = cr
 export type ReminderCounts = { shifts: number; checklistSoon: number; checklistStaff: number; checklistOwners: number; requests: number; issues: number }
 
 export async function createStaffReminders(service: Service = createServiceRoleClient()): Promise<ReminderCounts> {
+  // A part the owner switched off (/owner/app) reminds nobody, the owners included: nothing is expected from the employees there.
+  const features = await getStaffFeatures()
+  const none = { shifts: 0, checklistSoon: 0, checklistStaff: 0, checklistOwners: 0, requests: 0, issues: 0 }
+  if (!features.schedule && !features.checklists) return none
   const clocks = await branchClocks(service)
   const shifts = await nearbyShifts(service)
   const failed = <T,>(what: string, fallback: T) => (err: unknown) => (console.error(`${what} reminders failed:`, err instanceof Error ? err.message : err), fallback)
   const [shiftCount, checklist, requests, issues] = await Promise.all([
-    Promise.all([shiftReminders(service, clocks, shifts), nextShiftNotices(service, clocks)]).then(([today, next]) => today + next).catch(failed('shift', 0)),
-    checklistReminders(service, clocks, shifts).catch(failed('checklist', { soon: 0, staff: 0, owners: 0 })),
-    requestReminders(service, clocks).catch(failed('request', 0)),
-    issuesDigest(service, clocks).catch(failed('issues digest', 0)),
+    !features.schedule ? 0 : Promise.all([shiftReminders(service, clocks, shifts), nextShiftNotices(service, clocks)]).then(([today, next]) => today + next).catch(failed('shift', 0)),
+    !features.checklists ? { soon: 0, staff: 0, owners: 0 } : checklistReminders(service, clocks, shifts).catch(failed('checklist', { soon: 0, staff: 0, owners: 0 })),
+    !features.schedule ? 0 : requestReminders(service, clocks).catch(failed('request', 0)),
+    !features.checklists ? 0 : issuesDigest(service, clocks).catch(failed('issues digest', 0)),
   ])
   return { shifts: shiftCount, checklistSoon: checklist.soon, checklistStaff: checklist.staff, checklistOwners: checklist.owners, requests, issues }
 }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { ArrowRight, CalendarDays, Check, ClipboardPaste, KeyRound, Sparkles } from 'lucide-react'
+import { useFeatures } from '@/components/app/FeaturesContext'
 import LogoMark from '@/components/LogoMark'
 import GoogleLinkButton from '@/components/staff/GoogleLinkButton'
 import StaffProfileStep from '@/components/staff/StaffProfileStep'
@@ -39,6 +40,7 @@ const storage = () => { try { return window.localStorage } catch { return null }
 //   • the Google round trip returns HERE (?linked=1) and carries on at "my details"; a failed one comes back to the Google step;
 //   • a link that stopped working says why in words and offers the two ways out (a new link, or sign in with the code).
 export default function StaffOnboarding() {
+  const { features } = useFeatures()
   const [person, setPerson] = useState<Person | null>(null)
   const [token, setToken] = useState('')
   const [passcode, setPasscode] = useState('')
@@ -218,7 +220,7 @@ export default function StaffOnboarding() {
             <div className="ob-step rise">
               <div className="onboard__symbol" aria-hidden="true"><Sparkles size={30} /></div>
               <h1 ref={headingRef} tabIndex={-1}>ברוכים הבאים, {who}</h1>
-              <p className="onboard__intro">האפליקציה על מסך הבית וההתראות פעילות. עוד רגע תוכלו לראות את המשמרות שלכם ולעבוד עם הצ׳קליסטים.</p>
+              <p className="onboard__intro">האפליקציה על מסך הבית וההתראות פעילות. {features.schedule ? 'עוד רגע תוכלו לראות את המשמרות שלכם ולעבוד עם הצ׳קליסטים.' : 'עוד רגע תוכלו לדווח על חוסרים ולצפות בסדנת הקפה.'}</p>
               <ol className="ob-steps">
                 <li><span>1</span>בוחרים קוד אישי בן 6 ספרות</li>
                 <li><span>2</span>מחברים חשבון Google (אפשר גם אחר כך)</li>
@@ -233,7 +235,7 @@ export default function StaffOnboarding() {
             <form className="onboard__form ob-step rise" onSubmit={(event) => { event.preventDefault(); void complete() }}>
               <div className="onboard__symbol" aria-hidden="true"><KeyRound size={30} /></div>
               <h1 ref={headingRef} tabIndex={-1}>בחרו קוד אישי</h1>
-              <p className="onboard__intro">הקוד הוא הכניסה שלכם לצ׳קליסטים ולעבודה באירועים. רק אתם מכירים אותו.</p>
+              <p className="onboard__intro">{features.checklists ? 'הקוד הוא הכניסה שלכם לצ׳קליסטים ולעבודה באירועים.' : 'הקוד הוא הכניסה המהירה שלכם לדיווח על חוסרים ולעבודה באירועים.'} רק אתם מכירים אותו.</p>
               <div className="onboard__group">
                 <label htmlFor="onboard-pin"><span>קוד בן 6 ספרות</span><input id="onboard-pin" type="password" inputMode="numeric" pattern="[0-9]{6}" autoComplete="new-password" maxLength={6} value={passcode} onChange={(event) => setPasscode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="••••••" dir="ltr" required /></label>
                 <label htmlFor="onboard-pin-confirm"><span>הקלידו את הקוד שוב</span><input id="onboard-pin-confirm" type="password" inputMode="numeric" pattern="[0-9]{6}" autoComplete="new-password" maxLength={6} value={confirm} onChange={(event) => setConfirm(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="••••••" dir="ltr" required aria-describedby="onboard-pin-help" /></label>
@@ -247,10 +249,10 @@ export default function StaffOnboarding() {
             <div className="onboard__form ob-step rise">
               <div className="onboard__symbol" aria-hidden="true"><CalendarDays size={30} /></div>
               <h1 ref={headingRef} tabIndex={-1}>קשרו חשבון Google</h1>
-              <p className="onboard__intro">עם חשבון Google אישי רואים את לוח המשמרות, שולחים אילוצים ומחליפים משמרות. אנחנו מקבלים רק את השם והאימייל, ולא צריך סיסמה חדשה.</p>
+              <p className="onboard__intro">{features.schedule ? 'עם חשבון Google אישי רואים את לוח המשמרות, שולחים אילוצים ומחליפים משמרות.' : 'עם חשבון Google אישי מקבלים התראות ורואים תלושים.'} אנחנו מקבלים רק את השם והאימייל, ולא צריך סיסמה חדשה.</p>
               <GoogleLinkButton prepared={prepared} back="onboarding" />
               <button type="button" className="sch-btn press" onClick={() => { haptic('select'); setGoogleSkipped(true) }}>אחר כך, נמשיך בלי</button>
-              <p className="onboard__hint">אפשר לקשר Google בכל זמן מהפרופיל. בלי Google עובדים עם הקוד האישי בצ׳קליסטים ובאירועים.</p>
+              <p className="onboard__hint">אפשר לקשר Google בכל זמן מהפרופיל. {features.checklists ? 'בלי Google עובדים עם הקוד האישי בצ׳קליסטים ובאירועים.' : 'בלי Google עובדים עם הקוד האישי.'}</p>
             </div>
           )}
 

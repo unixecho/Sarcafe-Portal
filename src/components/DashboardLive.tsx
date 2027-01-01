@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, Bell, Building2, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ClipboardCheck, FileEdit, MessageCircle, Package, UsersRound, Wrench } from 'lucide-react'
+import { AlertTriangle, Bell, Building2, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ClipboardCheck, FileEdit, MessageCircle, Package, PackageOpen, UsersRound, Wrench } from 'lucide-react'
 import SheetShell from '@/components/SheetShell'
 import Seg from '@/components/glass/Seg'
 import { useGlassBranch } from '@/components/glass/BranchContext'
@@ -11,6 +11,7 @@ import { isDashboardBranchConfirmed, setDashboardBranchConfirmed } from '@/lib/b
 import { toolBadges } from '@/lib/tools/badges'
 import type { Branch, BranchSlug } from '@/lib/branches'
 import type { DashboardStats } from '@/lib/owner/dashboard-stats'
+import type { StaffFeatures } from '@/lib/features/rules'
 import type { Signal } from '@/lib/owner/signals'
 
 const POLL_MS = 30_000
@@ -24,11 +25,11 @@ const SIGNAL_ICONS: Record<string, typeof FileEdit> = { 'menu-unpublished': File
 /** Bad news is red (owner, 2026-11-05). Out of stock is bad news; an unpublished draft and new feedback are just "look at this". */
 const SIGNAL_TONE: Record<string, 'bad' | undefined> = { 'menu-out-of-stock': 'bad' }
 
-export type DashboardPayload = { stats: DashboardStats; signals: Signal[]; shortages: number | null; requests: number | null }
+export type DashboardPayload = { stats: DashboardStats; signals: Signal[]; shortages: number | null; requests: number | null; stock: { branch: number; total: number } | null }
 
 // The live part of the owner's glass dashboard: the menu numbers, the signals, and what needs attention, for the branch chosen in
 // the top bar (components/glass/BranchContext). Polled every 30 s and on refocus; a failed read keeps the last good state on screen.
-export default function DashboardLive({ branches, initialBranch, initial, renderedAt }: { branches: Branch[]; initialBranch: BranchSlug; initial: DashboardPayload; renderedAt?: number }) {
+export default function DashboardLive({ branches, initialBranch, initial, renderedAt, features }: { features: StaffFeatures; branches: Branch[]; initialBranch: BranchSlug; initial: DashboardPayload; renderedAt?: number }) {
   const shared = useGlassBranch()
   const branch = shared?.slug ?? initialBranch
   const [data, setData] = useState<DashboardPayload>(initial)
@@ -68,7 +69,7 @@ export default function DashboardLive({ branches, initialBranch, initial, render
     return () => { window.clearInterval(interval); document.removeEventListener('visibilitychange', onVisible) }
   }, [branch, refresh]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { stats, signals, shortages } = data
+  const { stats, signals, shortages, stock } = data
   const out = stats.outOfStockCount.known ? Number(stats.outOfStockCount.value) : null
   const draft = stats.hasUnpublishedChanges.known ? !!stats.hasUnpublishedChanges.value : null
   const name = branches.find((b) => b.slug === branch)?.name.he ?? ''
@@ -95,19 +96,24 @@ export default function DashboardLive({ branches, initialBranch, initial, render
         {signals.length > 0 && <ul className="gl-list">{signals.map((signal) => <SignalRow key={signal.id} signal={signal} />)}</ul>}
 
         <section className="gl-list" aria-label="הכי חשוב עכשיו">
-          <Link href={`/owner/issues?branch=${encodeURIComponent(branch)}`} className={`gl-surf gl-row-card${shortages ? ' gl-surf--bad' : shortages === 0 ? ' gl-surf--ok' : ''}`}>
+          <Link href={`/owner/shortages?branch=${encodeURIComponent(branch)}`} className={`gl-surf gl-row-card${stock?.branch ? ' gl-surf--bad' : stock ? ' gl-surf--ok' : ''}`}>
+            <span className={`gl-ico${stock?.branch ? ' gl-ico--bad' : stock ? ' gl-ico--ok' : ''}`} aria-hidden="true">{stock && !stock.branch ? <CheckCircle2 size={22} /> : <PackageOpen size={22} />}</span>
+            <span className="gl-row-card__copy"><strong>חוסרים ב{name || 'סניף'}</strong><small>{!stock ? 'לא זמין כרגע. לחצו לנסות שוב' : `${stock.branch === 0 ? 'לא חסר כלום' : stock.branch === 1 ? 'פריט אחד ממתין' : `${stock.branch} פריטים ממתינים`}${stock.total > stock.branch ? ` · ${stock.total} בכל הסניפים` : ''}`}</small></span>
+            <ChevronLeft size={18} aria-hidden="true" className="gl-chev" />
+          </Link>
+          {features.checklists && <Link href={`/owner/issues?branch=${encodeURIComponent(branch)}`} className={`gl-surf gl-row-card${shortages ? ' gl-surf--bad' : shortages === 0 ? ' gl-surf--ok' : ''}`}>
             <span className={`gl-ico${shortages ? ' gl-ico--bad' : shortages === 0 ? ' gl-ico--ok' : ''}`} aria-hidden="true">{shortages ? <AlertTriangle size={22} /> : shortages === 0 ? <CheckCircle2 size={22} /> : <Wrench size={22} />}</span>
             <span className="gl-row-card__copy"><strong>חוסרים ופערים</strong><small>{shortages === null ? 'לא זמין כרגע. לחצו לנסות שוב' : shortages === 0 ? 'הכול בסדר, אין מה לטפל' : shortages === 1 ? 'דבר אחד לטיפול' : `${shortages} דברים לטיפול`}</small></span>
             <ChevronLeft size={18} aria-hidden="true" className="gl-chev" />
-          </Link>
-          <Link href="/staff/schedule" className="gl-surf gl-row-card gl-row-card--main">
+          </Link>}
+          {features.schedule && <Link href="/staff/schedule" className="gl-surf gl-row-card gl-row-card--main">
             <span className="gl-ico" aria-hidden="true"><UsersRound size={24} /></span>
             <span className="gl-row-card__copy"><strong>מי במשמרת &amp; משמרות</strong><small>המשמרת הקודמת, הנוכחית והבאה בכל סניף</small></span>
             <ChevronLeft size={18} aria-hidden="true" className="gl-chev" />
-          </Link>
+          </Link>}
           <nav className="gl-wrap" aria-label={`פעולות בסניף ${name}`}>
-            <Link className="gl-chip gl-chip--soft" href={`/owner/schedule?branch=${encodeURIComponent(branch)}`}><CalendarDays size={16} aria-hidden="true" />לוח משמרות</Link>
-            <Link className="gl-chip gl-chip--soft" href={`/owner/checklists?branch=${encodeURIComponent(branch)}`}><ClipboardCheck size={16} aria-hidden="true" />צ׳קליסטים</Link>
+            {features.schedule && <Link className="gl-chip gl-chip--soft" href={`/owner/schedule?branch=${encodeURIComponent(branch)}`}><CalendarDays size={16} aria-hidden="true" />לוח משמרות</Link>}
+            {features.checklists && <Link className="gl-chip gl-chip--soft" href={`/owner/checklists?branch=${encodeURIComponent(branch)}`}><ClipboardCheck size={16} aria-hidden="true" />צ׳קליסטים</Link>}
             <Link className="gl-chip gl-chip--soft" href="/owner/branches"><Building2 size={16} aria-hidden="true" />ניהול סניפים</Link>
           </nav>
         </section>
@@ -117,7 +123,7 @@ export default function DashboardLive({ branches, initialBranch, initial, render
 }
 
 /** The block while its numbers are on their way (first visit, streamed): the same cards, labels and links, only the values shimmer. */
-export function DashboardLiveSkeleton({ branch }: { branch: BranchSlug }) {
+export function DashboardLiveSkeleton({ branch, features }: { features: StaffFeatures; branch: BranchSlug }) {
   const value = <span className="sk gl-sk-num" aria-hidden="true" />
   return (
     <div className="gl-field" style={{ gap: 14 }} data-live-skeleton="" aria-busy="true">
@@ -128,19 +134,24 @@ export function DashboardLiveSkeleton({ branch }: { branch: BranchSlug }) {
         <div className="gl-surf gl-stat"><b>{value}</b><span>סטטוס פרסום</span></div>
       </section>
       <section className="gl-list" aria-label="הכי חשוב עכשיו">
-        <Link href={`/owner/issues?branch=${encodeURIComponent(branch)}`} className="gl-surf gl-row-card">
+        <Link href={`/owner/shortages?branch=${encodeURIComponent(branch)}`} className="gl-surf gl-row-card">
+          <span className="gl-ico" aria-hidden="true"><PackageOpen size={22} /></span>
+          <span className="gl-row-card__copy"><strong>חוסרים בסניף</strong><small><span className="sk gl-sk-line gl-sk-line--short" aria-hidden="true" /></small></span>
+          <ChevronLeft size={18} aria-hidden="true" className="gl-chev" />
+        </Link>
+        {features.checklists && <Link href={`/owner/issues?branch=${encodeURIComponent(branch)}`} className="gl-surf gl-row-card">
           <span className="gl-ico" aria-hidden="true"><Wrench size={22} /></span>
           <span className="gl-row-card__copy"><strong>חוסרים ופערים</strong><small><span className="sk gl-sk-line gl-sk-line--short" aria-hidden="true" /></small></span>
           <ChevronLeft size={18} aria-hidden="true" className="gl-chev" />
-        </Link>
-        <Link href="/staff/schedule" className="gl-surf gl-row-card gl-row-card--main">
+        </Link>}
+        {features.schedule && <Link href="/staff/schedule" className="gl-surf gl-row-card gl-row-card--main">
           <span className="gl-ico" aria-hidden="true"><UsersRound size={24} /></span>
           <span className="gl-row-card__copy"><strong>מי במשמרת &amp; משמרות</strong><small>המשמרת הקודמת, הנוכחית והבאה בכל סניף</small></span>
           <ChevronLeft size={18} aria-hidden="true" className="gl-chev" />
-        </Link>
+        </Link>}
         <nav className="gl-wrap" aria-label="פעולות בסניף">
-          <Link className="gl-chip gl-chip--soft" href={`/owner/schedule?branch=${encodeURIComponent(branch)}`}><CalendarDays size={16} aria-hidden="true" />לוח משמרות</Link>
-          <Link className="gl-chip gl-chip--soft" href={`/owner/checklists?branch=${encodeURIComponent(branch)}`}><ClipboardCheck size={16} aria-hidden="true" />צ׳קליסטים</Link>
+          {features.schedule && <Link className="gl-chip gl-chip--soft" href={`/owner/schedule?branch=${encodeURIComponent(branch)}`}><CalendarDays size={16} aria-hidden="true" />לוח משמרות</Link>}
+          {features.checklists && <Link className="gl-chip gl-chip--soft" href={`/owner/checklists?branch=${encodeURIComponent(branch)}`}><ClipboardCheck size={16} aria-hidden="true" />צ׳קליסטים</Link>}
           <Link className="gl-chip gl-chip--soft" href="/owner/branches"><Building2 size={16} aria-hidden="true" />ניהול סניפים</Link>
         </nav>
       </section>

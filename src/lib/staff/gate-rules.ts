@@ -30,6 +30,8 @@ export type Platform = 'ios' | 'android' | 'desktop'
 /** What this device can do right now. Gathered by the component; every rule below is a function of this alone. */
 export interface GateEnv {
   platform: Platform
+  /** Inside our own store app (native/, docs/SARCAFE_NATIVE_APPS.md): nothing to install, and its alerts are the phone's, not Web Push. */
+  native?: boolean
   /** Running as an installed app (Home Screen / `display-mode: standalone`). */
   standalone: boolean
   /** A phone browser embedded in another app (cannot install, cannot do push). */
@@ -58,10 +60,17 @@ export function detectInAppBrowser(userAgent: string, platform: Platform): boole
   return false
 }
 
+/** Our own iOS/Android app adds this to the browser's user agent (native/capacitor.config.json). It only changes which hints are shown:
+ *  nothing is allowed or hidden for security because of it, since anyone can send this text. */
+export function detectNativeApp(userAgent: string): boolean {
+  return /\bSarcafeStaffApp\//.test(userAgent)
+}
+
 /** The ONE decision. Order matters: open-in-a-browser before install, install before permission (on iOS the permission prompt
  *  does not exist in a tab), unsupported before blocked, and `done` only when permission AND a subscription are real
  *  (or the server could not be asked, see above). */
 export function gateStep(env: GateEnv): GateStep {
+  if (env.native) return 'done'
   if (env.platform !== 'desktop' && !env.standalone && env.inAppBrowser) return 'browser'
   if (env.platform !== 'desktop' && !env.standalone) return 'install'
   if (!env.pushSupported || env.permission === 'unsupported') return 'unsupported'

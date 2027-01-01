@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { clearDashboardBranchConfirmed } from '@/lib/branches/current'
+import type { StaffFeatures } from '@/lib/features/rules'
 import { THEME_ROW_ID } from '@/lib/staff/theme'
 import { TOOLS, toolById, type ToolEntry, type ToolRole } from '@/lib/tools'
 import { cleanQuery, MAX_QUERIES, MAX_USAGE_ENTRIES, type Context, type Usage } from '@/lib/tools/search'
@@ -41,7 +42,7 @@ async function post(body: unknown): Promise<{ ok: boolean; synced: boolean }> {
   } catch { return { ok: false, synced: false } }
 }
 
-export function ToolsProvider({ staffId, roles, hour, badges = {}, home, children }: { staffId: string; roles: ToolRole[]; hour: number; badges?: Record<string, string>; home: string; children: ReactNode }) {
+export function ToolsProvider({ staffId, roles, hour, badges = {}, home, features, children }: { staffId: string; roles: ToolRole[]; hour: number; features?: StaffFeatures; badges?: Record<string, string>; home: string; children: ReactNode }) {
   const router = useRouter()
   const [state, setState] = useState<State>({ usage: {}, queries: [], synced: null })
   const synced = useRef<boolean | null>(null)
@@ -147,7 +148,7 @@ export function ToolsProvider({ staffId, roles, hour, badges = {}, home, childre
     document.addEventListener('click', onClick)
     return () => document.removeEventListener('click', onClick)
   }, [remember])
-  const ctx: Context = useMemo(() => ({ roles, hour, usage: state.usage }), [roles, hour, state.usage])
+  const ctx: Context = useMemo(() => ({ roles, hour, usage: state.usage, features }), [roles, hour, state.usage, features])
   const value = useMemo(() => ({ ctx, queries: state.queries, synced: state.synced, badges: liveBadges, home, open, track, reset }), [ctx, state.queries, state.synced, liveBadges, home, open, track, reset])
   return <ToolsCtx.Provider value={value}>{children}</ToolsCtx.Provider>
 }

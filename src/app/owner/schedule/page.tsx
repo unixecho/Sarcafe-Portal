@@ -9,6 +9,7 @@ import { getBranches } from '@/lib/branches/server'
 import { BRANCH_COOKIE, resolveCurrentBranchSlug } from '@/lib/branches/current'
 import type { Branch } from '@/lib/branches'
 import { scheduleEntry } from '@/lib/shifts/entry'
+import { requireFeaturePage } from '@/lib/features/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,11 +33,12 @@ export default async function OwnerSchedulePage({ searchParams }: { searchParams
   const service = createServiceRoleClient()
   const { data: me } = await service
     .from('staff')
-    .select('id, role, badge, branch_id')
+    .select('id, role, badge, branch_id, email')
     .eq('auth_user_id', user.id)
     .eq('active', true)
     .maybeSingle()
   if (!isStaff(me)) redirect('/no-access')
+  await requireFeaturePage(me!, 'schedule')
 
   const allBranches = await getBranches({ includeEvents: true })
   const candidateBranches = me!.branch_id ? allBranches.filter((b) => b.id === me!.branch_id) : allBranches

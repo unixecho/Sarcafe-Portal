@@ -1,3 +1,5 @@
+import type { StaffFeatures } from '@/lib/features/rules'
+import { distance, fold, highlight, norm, words } from '@/lib/text/fold'
 import { TOOLS, toolVisible, type ToolEntry, type ToolRole } from './index'
 
 // The tool finder's engine. PURE: no React, no DOM, no Supabase (scripts/check-tools.mjs runs it).
@@ -6,27 +8,9 @@ import { TOOLS, toolVisible, type ToolEntry, type ToolRole } from './index'
 // often and how recently THIS person opened the entry (their history follows them across devices, see /api/staff/tool-usage),
 // their role, and the time of day (the opening checklist in the morning, the closing one at night).
 
-const FINAL: Record<string, string> = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' }
-/** Length-preserving fold, used to highlight matches in the original text. */
-export const fold = (s: string) => s.toLowerCase().replace(/[ךםןףץ]/g, (c) => FINAL[c] ?? c)
-export const norm = (s: string) =>
-  fold(s).replace(/[֑-ׇ]/g, '').replace(/["'׳״`’‘“”]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-const words = (s: string) => norm(s).split(' ').filter(Boolean)
+export { distance, fold, highlight, norm }
 const PREFIX = /^[והבלמשכ]/
 const stripPrefix = (t: string) => (t.length > 3 && PREFIX.test(t) ? t.slice(1) : t)
-
-/** Optimal string alignment distance (insert, delete, replace, swap two letters), stopping early past `cap`. */
-export function distance(a: string, b: string, cap = 3): number {
-  if (Math.abs(a.length - b.length) > cap) return cap + 1
-  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)])
-  for (let j = 1; j <= b.length; j++) d[0]![j] = j
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
-    const cost = a[i - 1] === b[j - 1] ? 0 : 1
-    d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + cost)
-    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i]![j] = Math.min(d[i]![j]!, d[i - 2]![j - 2]! + 1)
-  }
-  return d[a.length]![b.length]!
-}
 
 type Prepared = { entry: ToolEntry; label: string; labelW: string[]; kw: string[][]; kwNorm: string[]; hintW: string[] }
 const PREPARED: Prepared[] = TOOLS.filter((t) => !t.soon).map((entry) => ({
@@ -54,7 +38,7 @@ function wordScore(q: string, list: string[]): number {
 
 // ── usage
 export type Usage = Record<string, { n: number; t: number }>
-export type Context = { roles: readonly ToolRole[]; hour: number; usage: Usage; now?: number }
+export type Context = { roles: readonly ToolRole[]; hour: number; usage: Usage; now?: number; /** the owner's switches; not given = everything on */ features?: StaffFeatures }
 export type Reason = 'now' | 'frequent' | 'recent' | 'match'
 export type Hit = { entry: ToolEntry; score: number; reason?: Reason }
 const DAY = 86_400_000
@@ -81,7 +65,7 @@ function run(tokens: string[], q: string, c: Context, every: boolean): Hit[] {
   const phrase = norm(q)
   const hits: Hit[] = []
   for (const p of PREPARED) {
-    if (!toolVisible(p.entry, c.roles)) continue
+    if (!toolVisible(p.entry, c.roles, c.features)) continue
     let sum = 0
     let ok = true
     let matched = 0
@@ -115,14 +99,14 @@ export function searchTools(q: string, c: Context, limit = 7): Hit[] {
 
 /** Before anything is typed: timely things, then the most used, then the most recent. */
 export function suggestTools(c: Context, limit = 6): Hit[] {
-  return TOOLS.filter((e) => !e.soon && toolVisible(e, c.roles) && e.action !== 'signout')
+  return TOOLS.filter((e) => !e.soon && toolVisible(e, c.roles, c.features) && e.action !== 'signout')
     .map((entry) => ({ entry, ...priors(entry, c) }))
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
 }
 
 export function recentTools(c: Context, limit = 3): Hit[] {
-  return TOOLS.filter((e) => !e.soon && toolVisible(e, c.roles) && c.usage[e.id])
+  return TOOLS.filter((e) => !e.soon && toolVisible(e, c.roles, c.features) && c.usage[e.id])
     .sort((a, b) => c.usage[b.id]!.t - c.usage[a.id]!.t)
     .slice(0, limit)
     .map((entry) => ({ entry, score: 0, reason: 'recent' as Reason }))
@@ -136,7 +120,7 @@ export function completeTools(q: string, c: Context, limit = 4): string[] {
   const last = nq.split(' ').pop() ?? ''
   const out: { text: string; score: number }[] = []
   for (const p of PREPARED) {
-    if (!toolVisible(p.entry, c.roles)) continue
+    if (!toolVisible(p.entry, c.roles, c.features)) continue
     const pr = priors(p.entry, c).score
     if (p.label.startsWith(nq)) out.push({ text: p.entry.label, score: 100 + pr })
     else if (single && last.length >= 2 && p.labelW.some((w) => w.startsWith(last))) out.push({ text: p.entry.label, score: 60 + pr })
@@ -158,47 +142,13 @@ export function didYouMean(q: string, c: Context): string | null {
   if (t.length < 3) return null
   let best: { text: string; d: number } | null = null
   for (const p of PREPARED) {
-    if (!toolVisible(p.entry, c.roles)) continue
+    if (!toolVisible(p.entry, c.roles, c.features)) continue
     for (const cand of [p.entry.label, ...p.entry.keywords]) {
       const d = distance(t, norm(cand), 3)
       if (d <= 3 && (!best || d < best.d)) best = { text: cand, d }
     }
   }
   return best && best.d <= Math.max(2, Math.floor(t.length / 3)) ? best.text : null
-}
-
-/** Splits a label into plain and matched parts for highlighting. */
-export function highlight(text: string, q: string): { t: string; m: boolean }[] {
-  const f = fold(text)
-  const ranges: [number, number][] = []
-  for (const w of fold(q).split(/\s+/).filter(Boolean)) {
-    const clean = w.replace(/["'׳״]/g, '')
-    if (!clean) continue
-    let from = 0
-    for (;;) {
-      const i = f.indexOf(clean, from)
-      if (i < 0 || ranges.length > 6) break
-      ranges.push([i, i + clean.length])
-      from = i + clean.length
-    }
-  }
-  if (!ranges.length) return [{ t: text, m: false }]
-  ranges.sort((a, b) => a[0] - b[0])
-  const merged: [number, number][] = []
-  for (const r of ranges) {
-    const last = merged[merged.length - 1]
-    if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1])
-    else merged.push([r[0], r[1]])
-  }
-  const parts: { t: string; m: boolean }[] = []
-  let at = 0
-  for (const [a, b] of merged) {
-    if (a > at) parts.push({ t: text.slice(at, a), m: false })
-    parts.push({ t: text.slice(a, b), m: true })
-    at = b
-  }
-  if (at < text.length) parts.push({ t: text.slice(at), m: false })
-  return parts
 }
 
 // ── the shape the API speaks (bounded and validated on both sides)

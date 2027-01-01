@@ -1,0 +1,20 @@
+{
+  "name": "sarcafe-staff-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The iOS and Android shell of the Sarcafe staff app (docs/SARCAFE_NATIVE_APPS.md). Not part of the website's install or build.",
+  "scripts": {
+    "sync": "cap sync",
+    "android": "cap sync android && cap open android",
+    "ios": "cap sync ios && cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/app": "8.1.3",
+    "@capacitor/core": "8.7.2",
+    "@capacitor/ios": "8.7.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.2"
+  }
+}

@@ -6,6 +6,7 @@ import { isChecklistId, staffChecklistPath } from '@/lib/checklists/links'
 import { resolveStaffIdentity } from '@/lib/staff/session'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { getBranches } from '@/lib/branches/server'
+import { requireFeaturePage } from '@/lib/features/server'
 import { BRANCH_COOKIE, resolveCurrentBranchSlug } from '@/lib/branches/current'
 
 // The employee's checklists, served at /staff/checklists (the list) and at /staff/checklists/<id> (that exact
@@ -17,6 +18,7 @@ export default async function StaffChecklistsPageBody({ openId = null, requested
   const wanted = isChecklistId(openId) ? openId : null
   const me = await resolveStaffIdentity()
   if (!me) redirect(`/login?next=${wanted ? staffChecklistPath(wanted) : '/staff/checklists'}&quick=1`)
+  await requireFeaturePage(me, 'checklists')
   const allBranches = await getBranches()
   const visibleBranches = me.branch_id ? allBranches.filter((branch) => branch.id === me.branch_id) : allBranches
 

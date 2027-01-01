@@ -38,6 +38,7 @@
   ],
   "exclude": [
     "node_modules",
-    "legacy-static-site"
+    "legacy-static-site",
+    "native"
   ]
 }

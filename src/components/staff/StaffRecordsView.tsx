@@ -1,5 +1,6 @@
 'use client'
 
+import { useFeatures } from '@/components/app/FeaturesContext'
 import { useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { CalendarDays, ClipboardCheck, FileText, ShoppingBag, Upload, LockKeyhole } from 'lucide-react'
@@ -21,7 +22,11 @@ const date = (value: string) => new Intl.DateTimeFormat('he-IL', { dateStyle: 'm
 /** `embedded`: shown inside the owner's employee card, which already has the person's header. */
 export default function StaffRecordsView({ initial, owner = false, embedded = false, children }: { initial: StaffRecords; owner?: boolean; embedded?: boolean; children?: React.ReactNode }) {
   const [records, setRecords] = useState(initial)
-  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('shifts')
+  // the shifts and the checklists are here only while the owner has those parts on (lib/features)
+  const { features } = useFeatures()
+  const tabs = TABS.filter((t) => (t.id === 'shifts' ? features.schedule : t.id === 'checklists' ? features.checklists : true))
+  const [picked, setTab] = useState<(typeof TABS)[number]['id']>('shifts')
+  const tab = tabs.some((t) => t.id === picked) ? picked : tabs[0]!.id
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -59,12 +64,12 @@ export default function StaffRecordsView({ initial, owner = false, embedded = fa
     {!owner && <EmojiAvatarPicker value={me.avatar_emoji} onChange={(emoji) => setRecords((current) => ({ ...current, employee: { ...current.employee, avatar_emoji: emoji } }))} />}
     {children}
     <div className="sr-summary" aria-label="פעילות מתועדת">
-      <div><strong>{records.shifts.length}</strong><span>שיבוצים שפורסמו</span></div>
-      <div><strong>{records.checklists.filter((c) => c.status === 'submitted').length}</strong><span>צ׳קליסטים שהוגשו</span></div>
+      {features.schedule && <div><strong>{records.shifts.length}</strong><span>שיבוצים שפורסמו</span></div>}
+      {features.checklists && <div><strong>{records.checklists.filter((c) => c.status === 'submitted').length}</strong><span>צ׳קליסטים שהוגשו</span></div>}
       <div><strong>{records.orders.length}</strong><span>הזמנות אירועים</span></div>
     </div>
     <nav className="sr-tabs" aria-label="חלקי תיק העובד">
-      {TABS.map(({ id, label, Icon }) => <button key={id} type="button" className="press" aria-pressed={tab === id} onClick={() => setTab(id)}><Icon size={18} aria-hidden="true"/><span>{label}</span></button>)}
+      {tabs.map(({ id, label, Icon }) => <button key={id} type="button" className="press" aria-pressed={tab === id} onClick={() => setTab(id)}><Icon size={18} aria-hidden="true"/><span>{label}</span></button>)}
     </nav>
     <section className="sr-content" aria-label={TABS.find((t) => t.id === tab)?.label}>
       {tab === 'shifts' && <>

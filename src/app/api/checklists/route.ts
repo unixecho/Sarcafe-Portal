@@ -6,6 +6,7 @@ import { requireStaffIdentity, resolveStaffIdentity } from '@/lib/staff/session'
 import { coveredMessage, ensureChecklistTemplates, flattenDefinition, loadStaffChecklistAssignments, syncPublishedChecklists } from '@/lib/checklists/server'
 import { KIND_LABELS, type ChecklistAnswer, type ChecklistDefinition } from '@/lib/checklists/types'
 import { isDeveloper } from '@/lib/checklists/developer'
+import { requireFeatureApi } from '@/lib/features/server'
 import { isChecklistLocked, isDismissed, lockedBecause, unlockText } from '@/lib/checklists/window'
 import { wallClockNow } from '@/lib/shifts/time'
 import { parseBody } from '@/lib/pos/server/guard'
@@ -39,6 +40,7 @@ async function branchForRequest(request: NextRequest, staff: NonNullable<Awaited
 
 export const GET = apiRoute(async (request: NextRequest) => {
   const staff = await requireStaffIdentity(() => Unauthorized('יש להתחבר כדי לראות צ׳קליסטים.'))
+  await requireFeatureApi(staff, 'checklists')
   const service = createServiceRoleClient()
   const branch = await branchForRequest(request, staff)
   await ensureChecklistTemplates(service, branch, staff.id)
@@ -94,6 +96,9 @@ export const POST = apiRoute(async (request: NextRequest) => {
     }
     return NextResponse.json({ ok: true, signInAgain: true }, { headers: { 'Cache-Control': 'private, no-store' } })
   }
+
+  // Changing one's own code (above) always works; everything below is the checklists themselves.
+  await requireFeatureApi(staff, 'checklists')
 
   const { data: row } = await service
     .from('checklist_assignments')

@@ -14,6 +14,9 @@ import DockHost from '@/components/glass/DockHost'
 import RouterFreshness from '@/components/app/RouterFreshness'
 import StaffWarmupPlan from '@/components/staff/StaffWarmupPlan'
 import { dockPlanFor } from '@/lib/nav/dock'
+import { FeaturesProvider } from '@/components/app/FeaturesContext'
+import { getStaffFeatures } from '@/lib/features/server'
+import { canManageStock, canReadStaffFeedback } from '@/lib/stock/access'
 
 export const metadata: Metadata = {
   title: 'Sarcafe צוות',
@@ -40,16 +43,17 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
 // itself, first, so the gate steps aside there. Someone nobody can identify gets the page as before (the page sends them to sign in).
 async function StaffShell({ children }: { children: React.ReactNode }) {
   const me = await resolveStaffIdentity().catch(() => null)
-  const state = me ? await loadGateState(me.id) : null
+  const [state, features] = await Promise.all([me ? loadGateState(me.id) : null, getStaffFeatures()])
   // A six-digit-code sign-in (the QR code on the cart) is floor work only and is never stopped by the app set-up: its page
   // offers the Home Screen shortcut, and the schedule behind it needs the app sign-in, which the gate does guard.
   const codeSession = !!me && !(me.via === 'google' && !me.quick)
-  const dockPlan = dockPlanFor(me, 'staff')
+  const dockPlan = dockPlanFor(me, 'staff', features)
   const mode = codeSession ? 'off' : gateModeFor(me ? { role: me.role, badge: isDeveloper(me) ? 'developer' : me.badge, pushGateExempt: state?.exempt } : null)
   return (
     // The person's chosen look (neon until they choose) is drawn by ThemedApp: src/lib/staff/theme.ts, components/app/staff-themes.css.
     <ThemedApp staffId={me?.id} className={GeistSans.variable}>
       <StaffIdentityBeacon name={me?.first_name || me?.display_name || null} signedIn={!!me} />
+      <FeaturesProvider features={features} manages={!codeSession && canManageStock(me)} inbox={!codeSession && canReadStaffFeedback(me)}>
       <NotificationsGate mode={mode}>
         <StaffInstallIntro />
         {children}
@@ -59,6 +63,7 @@ async function StaffShell({ children }: { children: React.ReactNode }) {
         {/* while the opening screen plays, tells the tour in the root layout which tabs to visit (components/staff/StaffWarmup.tsx) */}
         <StaffWarmupPlan roots={dockPlan?.roots ?? []} />
       </NotificationsGate>
+      </FeaturesProvider>
     </ThemedApp>
   )
 }

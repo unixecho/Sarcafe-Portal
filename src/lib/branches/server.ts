@@ -17,11 +17,13 @@ type BranchRow = {
   review_url: string | null
   bit_url: string | null
   reviews: PortalReviewsBlock | null
+  public_listed?: boolean | null
 }
 
 const BASE_COLUMNS =
   'id, slug, name, timezone, nav_google_maps, nav_waze, nav_apple_maps, instagram_url, review_url, bit_url, reviews'
 const COLUMNS = `${BASE_COLUMNS}, kind`
+const LISTED_COLUMNS = `${COLUMNS}, public_listed`
 
 // shift_settings (the operating-hours source) is staff-only under RLS —
 // getBranchOpenStates reads it via the service-role client internally, so
@@ -51,6 +53,7 @@ function toBranch(row: BranchRow, openState: BranchOpenState | undefined): Branc
       bit: row.bit_url,
     },
     reviews: row.reviews ?? null,
+    publicListed: row.public_listed !== false,
     hoursToday: state.hoursToday,
     weeklyHours: state.weeklyHours,
     hoursConfigured: state.hoursConfigured,
@@ -74,14 +77,16 @@ function isMissingKindColumn(error: { code?: string; message?: string } | null):
 async function readBranches(slug: string | null, includeEvents: boolean): Promise<BranchRow[]> {
   const supabase = await createServerSupabaseClient()
 
-  const attempt = async (withKind: boolean) => {
-    let query = supabase.from('branches').select(withKind ? COLUMNS : BASE_COLUMNS).eq('active', true)
+  const attempt = async (withKind: boolean, withListed = false) => {
+    let query = supabase.from('branches').select(withListed ? LISTED_COLUMNS : withKind ? COLUMNS : BASE_COLUMNS).eq('active', true)
     if (slug !== null) query = query.eq('slug', slug)
     if (withKind && !includeEvents) query = query.neq('kind', 'event')
     return query.order('created_at', { ascending: true })
   }
 
-  let { data, error } = await attempt(true)
+  // `public_listed` arrived with 20270101120000, the same story: without it every branch is listed, as before.
+  let { data, error } = await attempt(true, true)
+  if (error && /public_listed/.test(error.message ?? '')) ({ data, error } = await attempt(true))
   if (error && isMissingKindColumn(error)) ({ data, error } = await attempt(false))
   return (data as unknown as BranchRow[] | null) ?? []
 }
@@ -96,9 +101,13 @@ async function readBranches(slug: string | null, includeEvents: boolean): Promis
  * default, so a caller that forgets the option fails safe: the public portal, the
  * public GET /api/branches and the menu's branch switcher can never list one. Every
  * owner/staff page that must keep seeing events — the menu editor, the schedule, the
- * audit log — passes `{ includeEvents: true }` explicitly. */
-export async function getBranches(opts: { includeEvents?: boolean } = {}): Promise<Branch[]> {
-  return branchesOnce(opts.includeEvents === true)
+ * audit log — passes `{ includeEvents: true }` explicitly.
+ *
+ * `publicOnly`: what CUSTOMERS may see. A branch the owner has not opened to the public yet (its menu is not ready) works for the
+ * staff and is left out of the public list. */
+export async function getBranches(opts: { includeEvents?: boolean; publicOnly?: boolean } = {}): Promise<Branch[]> {
+  const branches = await branchesOnce(opts.includeEvents === true)
+  return opts.publicOnly ? branches.filter((b) => b.publicListed !== false) : branches
 }
 // Once per request (React cache, keyed by the boolean, not the options object): the dashboard's shell and its body both list them.
 const branchesOnce = cache(async (includeEvents: boolean): Promise<Branch[]> => {

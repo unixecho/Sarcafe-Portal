@@ -75,6 +75,8 @@ export type BranchOverview = {
   shortages: number | null
   schedule: { presets: number; roles: number; stations: number; limits: Limits; availability: boolean; swaps: boolean }
   linksSet: number
+  /** customers see the branch on the portal */
+  publicListed: boolean
   readiness: ReadinessItem[]
   /** this truck's events (its POS subsystem) and the events nobody has claimed yet */
   events: PosEvent[]
@@ -138,7 +140,7 @@ export async function loadBranchOverview(service: Service, branch: Branch): Prom
   return {
     id: branch.id, slug: branch.slug, name: branch.name.he, kind: branch.kind === 'event' ? 'event' : 'permanent',
     openNow: branch.openNow, hoursConfigured: branch.hoursConfigured === true, hoursToday: branch.hoursToday,
-    people, checklists, shortages: shortages as number | null, schedule, linksSet, readiness,
+    people, checklists, shortages: shortages as number | null, schedule, linksSet, publicListed: branch.publicListed !== false, readiness,
     events: tree.events.filter((event) => event.parentId === branch.id),
     unassignedEvents: tree.events.filter((event) => event.parentId === null),
     trucks: tree.trucks,

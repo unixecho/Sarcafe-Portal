@@ -5,6 +5,7 @@ import OwnerIssuesWorkspace from '@/components/checklists/OwnerIssuesWorkspace'
 import { createServerSupabaseClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { hasAnyMenuEditAccess, canEditMenu, isOp } from '@/lib/staff/access'
 import { getBranches } from '@/lib/branches/server'
+import { featuresFor } from '@/lib/features/server'
 import { BRANCH_COOKIE, resolveCurrentBranchSlug } from '@/lib/branches/current'
 
 export const dynamic = 'force-dynamic'
@@ -16,8 +17,10 @@ export default async function OwnerIssuesPage({ searchParams }: { searchParams: 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login?next=/owner/issues')
   const service = createServiceRoleClient()
-  const { data: me } = await service.from('staff').select('role, badge, branch_id').eq('auth_user_id', user.id).eq('active', true).maybeSingle()
+  const { data: me } = await service.from('staff').select('role, badge, branch_id, email').eq('auth_user_id', user.id).eq('active', true).maybeSingle()
   if (!hasAnyMenuEditAccess(me)) redirect('/no-access')
+  // While the checklists are off this report has nothing to say to a general manager: what is missing is in the shortages.
+  if (!(await featuresFor(me)).checklists) redirect('/owner/shortages')
   // A general manager sees the branch they run, an owner every branch.
   const branches = (await getBranches()).filter((branch) => canEditMenu(me, branch.id))
   const wanted = (await searchParams).branch

@@ -74,6 +74,9 @@ const overrides = {
   '@/lib/staff/zip': load('src/lib/staff/zip.ts'),
   '@/lib/checklists/developer': load('src/lib/checklists/developer.ts'),
   '@/lib/push/staff-rules': load('src/lib/push/staff-rules.ts'),
+  '@/lib/features/rules': load('src/lib/features/rules.ts'),
+  // both parts on, as the alerts these checks are about
+  '@/lib/features/server': { viewerOf: (p) => ({ op: access.isOp(p), developer: p?.badge === 'developer' }), getStaffFeatures: async () => ({ schedule: true, checklists: true }), featuresFor: async () => ({ schedule: true, checklists: true }), requireFeatureApi: async () => {} },
   '@/lib/rate-limit': { checkRateLimit: async () => true, checkCredentialRateLimit: async () => true },
   // The owner's "who on the schedule will not get alerts" notice (lib/shifts/unreachable-server.ts): recorded, run by its own QA test.
   '@/lib/shifts/unreachable-server': { ensureUnreachableNotice: async (_service, staffId) => { unreachableRuns.push(staffId) } },
@@ -207,6 +210,7 @@ eq(navigation.safePosReturn(`/pos?v=station&p=${SLIP}&unknown=secret`), `/pos?v=
   const template = { categories: [{ id: 'c', title: 'Fixture', items: [{ id: 'i', label: 'Machine', kind: 'status', issueType: 'equipment', required: true }] }] }
   const checklistsApi = load('src/app/api/checklists/route.ts', {
     ...overrides,
+    '@/lib/features/server': overrides['@/lib/features/server'],
     '@/lib/checklists/server': { ensureChecklistTemplates() {}, syncPublishedChecklists() {}, loadStaffChecklistAssignments: async () => [], flattenDefinition: (d) => d.categories.flatMap((c) => c.items.map((i) => ({ ...i, categoryId: c.id, categoryTitle: c.title }))) },
     '@/lib/checklists/types': load('src/lib/checklists/types.ts'),
     '@/lib/checklists/developer': load('src/lib/checklists/developer.ts'),
@@ -245,6 +249,7 @@ eq(navigation.safePosReturn(`/pos?v=station&p=${SLIP}&unknown=secret`), `/pos?v=
   const template = { categories: [{ id: 'c', title: 'Fixture', items: [{ id: 'i', label: 'Machine', kind: 'status', issueType: 'equipment', required: true }] }] }
   const checklistsApi = load('src/app/api/checklists/route.ts', {
     ...overrides,
+    '@/lib/features/server': overrides['@/lib/features/server'],
     '@/lib/checklists/server': { ensureChecklistTemplates() {}, syncPublishedChecklists() {}, loadStaffChecklistAssignments: async () => [], coveredMessage: async (_service, shiftId, kind) => `covered:${shiftId}:${kind}`, flattenDefinition: (d) => d.categories.flatMap((c) => c.items.map((i) => ({ ...i, categoryId: c.id, categoryTitle: c.title }))) },
     '@/lib/checklists/types': load('src/lib/checklists/types.ts'),
     '@/lib/checklists/developer': load('src/lib/checklists/developer.ts'),
@@ -287,6 +292,7 @@ eq(navigation.safePosReturn(`/pos?v=station&p=${SLIP}&unknown=secret`), `/pos?v=
   const worker = { id: STAFF, role: 'staff', badge: null, branch_id: null, active: true, email: null, via: 'employee_code', quick: true }
   const ownerApi = load('src/app/api/owner/checklists/route.ts', {
     ...overrides,
+    '@/lib/features/server': overrides['@/lib/features/server'],
     '@/lib/checklists/server': { ensureChecklistTemplates() {}, syncPublishedChecklists() {} },
     '@/lib/checklists/window': load('src/lib/checklists/window.ts'),
     '@/lib/shifts/people': { staffColor: () => null },
@@ -294,6 +300,7 @@ eq(navigation.safePosReturn(`/pos?v=station&p=${SLIP}&unknown=secret`), `/pos?v=
   })
   const checklistsApi = load('src/app/api/checklists/route.ts', {
     ...overrides,
+    '@/lib/features/server': overrides['@/lib/features/server'],
     '@/lib/checklists/server': { ensureChecklistTemplates() {}, syncPublishedChecklists() {}, loadStaffChecklistAssignments: async () => [], flattenDefinition: (d) => d.categories.flatMap((c) => c.items.map((i) => ({ ...i, categoryId: c.id, categoryTitle: c.title }))) },
     '@/lib/checklists/types': load('src/lib/checklists/types.ts'),
     '@/lib/checklists/developer': load('src/lib/checklists/developer.ts'),
@@ -359,7 +366,8 @@ eq(navigation.safePosReturn(`/pos?v=station&p=${SLIP}&unknown=secret`), `/pos?v=
     const template = { categories: [{ id: 'c', title: 'Fixture', items: [{ id: 'i', label: 'Machine', kind: 'status', issueType: 'equipment', required: true }] }] }
     const midShift = load('src/app/api/checklists/route.ts', {
       ...overrides,
-      '@/lib/checklists/server': { ensureChecklistTemplates() {}, syncPublishedChecklists() {}, loadStaffChecklistAssignments: async () => [], flattenDefinition: (d) => d.categories.flatMap((c) => c.items.map((i) => ({ ...i, categoryId: c.id, categoryTitle: c.title }))) },
+      '@/lib/features/server': overrides['@/lib/features/server'],
+    '@/lib/checklists/server': { ensureChecklistTemplates() {}, syncPublishedChecklists() {}, loadStaffChecklistAssignments: async () => [], flattenDefinition: (d) => d.categories.flatMap((c) => c.items.map((i) => ({ ...i, categoryId: c.id, categoryTitle: c.title }))) },
       '@/lib/checklists/types': load('src/lib/checklists/types.ts'),
       '@/lib/checklists/developer': load('src/lib/checklists/developer.ts'),
       '@/lib/checklists/window': load('src/lib/checklists/window.ts'),

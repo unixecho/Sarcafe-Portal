@@ -138,7 +138,39 @@ export async function startStandin({ port = 0, seed = () => ({}), keys = {} } = 
   const table = (name) => (state.db[name] ??= [])
   const uniques = { staff_tool_usage: [['staff_id', 'tool_id']], staff_messages: [['id']], schedule_members: [['branch_id', 'staff_id']], staff_push_subscriptions: [['endpoint']], qa_digests: [['day']], kiosk_pin_resets: [['device_id']], kiosk_enrollments: [['code_hash']], kiosk_pairings: [['code'], ['token_hash']], kiosk_devices: [['id'], ['slug']], ...keys }
 
+  const fail = (code, message) => Object.assign(new Error(message), { code })
   const RPC = {
+    // migration 20270101120000: one employee's list, all or nothing; an item already waiting at the branch is raised, not doubled
+    stock_report_submit({ p_branch_id, p_staff_id, p_items }) {
+      if (!Array.isArray(p_items) || !p_items.length || p_items.length > 40) throw fail('22023', 'invalid stock report')
+      const who = table('staff').find((x) => x.id === p_staff_id && x.active && (!x.branch_id || x.branch_id === p_branch_id || x.role === 'owner'))
+      if (!who) throw fail('42501', 'staff cannot report here')
+      const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
+      const plan = p_items.map((l) => {
+        const item = l.item_id ? table('stock_items').find((i) => i.id === l.item_id && i.active) : table('stock_items').find((i) => i.active && same(i.name, l.name ?? ''))
+        if (l.item_id && !item) throw fail('22023', 'unknown item')
+        if (!item && !(l.name ?? '').trim()) throw fail('22023', 'item without a name')
+        return { l, item, name: item?.name ?? l.name.trim() }
+      })
+      return plan.map(({ l, item, name }) => {
+        let row = table('stock_reports').find((r) => r.branch_id === p_branch_id && ['open', 'ordered'].includes(r.status) && (item ? r.item_id === item.id : !r.item_id && same(r.item_name, name)))
+        const isNew = !row
+        if (isNew) {
+          row = { id: randomUUID(), branch_id: p_branch_id, item_id: item?.id ?? null, item_name: name, category_name: table('stock_categories').find((c) => c.id === item?.category_id)?.name ?? null, level: l.level, note: l.note || null, status: 'open', reported_by: who.id, reported_by_name: who.display_name, last_reported_by: who.id, last_reported_by_name: who.display_name, times_reported: 1, created_at: nowIso(), last_reported_at: nowIso(), ordered_at: null, closed_at: null }
+          table('stock_reports').push(row)
+          if (item) item.report_count++
+        } else Object.assign(row, { level: row.level === 'out' || l.level === 'out' ? 'out' : 'low', note: l.note || row.note, times_reported: row.times_reported + (row.last_reported_by === who.id ? 0 : 1), last_reported_by: who.id, last_reported_by_name: who.display_name, last_reported_at: nowIso() })
+        return { id: row.id, name: row.item_name, level: row.level, status: row.status, is_new: isNew, times: row.times_reported }
+      })
+    },
+    stock_category_remove({ p_category_id }) {
+      const gone = table('stock_categories').filter((c) => c.active && (c.id === p_category_id || c.parent_id === p_category_id)).map((c) => c.id)
+      if (!gone.includes(p_category_id)) throw fail('22023', 'unknown category')
+      let n = 0
+      for (const i of table('stock_items')) if (i.active && gone.includes(i.category_id)) { i.active = false; n++ }
+      for (const c of table('stock_categories')) if (gone.includes(c.id)) c.active = false
+      return n
+    },
     // The scheduler's one shift write (sched_save_shift, migration 20261028120000), reduced to what the QA flows need: create or
     // update the shift, replace its people (kept assignment ids survive), refuse a person on two overlapping shifts that day.
     sched_save_shift({ p_week_id, p_shift_id, p_date, p_start, p_end, p_preset_id, p_station_id, p_requirements, p_requests_open, p_note, p_assignees }) {
@@ -389,6 +421,10 @@ export async function startStandin({ port = 0, seed = () => ({}), keys = {} } = 
         const composite = uniques[name]?.[0]
         if (row.id === undefined && !(composite && composite.length > 1)) row.id = randomUUID()
         row.created_at ??= nowIso()
+        // the column defaults of 20270101120000 the screens depend on
+        if (name === 'stock_items' || name === 'stock_categories') row.active ??= true
+        if (name === 'stock_items') { row.report_count ??= 0; row.keywords ??= [] }
+        if (name === 'staff_feedback') row.status ??= 'new'
         const keyCols = onConflict ?? uniqueClash(name, row)
         const existing = keyCols && table(name).find((r) => keyCols.every((c) => String(r[c]) === String(row[c])))
         if (existing) {

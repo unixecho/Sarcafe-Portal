@@ -1,0 +1,24 @@
+{
+  "appId": "app.sarcafe.staff",
+  "appName": "Sarcafe צוות",
+  "webDir": "www",
+  "backgroundColor": "#110b08",
+  "appendUserAgent": "SarcafeStaffApp/0.1",
+  "server": {
+    "url": "https://sarcafe-portal.vercel.app/staff",
+    "errorPath": "offline.html",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

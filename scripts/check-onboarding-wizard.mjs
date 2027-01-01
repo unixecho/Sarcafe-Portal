@@ -119,6 +119,10 @@ const home = read('src/components/dashboard/EmployeeDashboardView.tsx')
 const shiftCard = read('src/components/staff/ShiftStatusCard.tsx')
 for (const row of T.TOUR_ROWS) check(`the tour row "${row.he}" is a real row of the employee home`, home.includes(`label: '${row.he}'`) || home.includes(`<strong>${row.he}</strong>`) || shiftCard.includes(row.he))
 check('every slide that is about a row names a row that exists', T.TOUR_SLIDES.every((s) => s.row === null || T.TOUR_ROWS.some((r) => r.id === s.row)))
+// while the schedule is off (2027-01-01) the tour shows only what there is to use; its rows are real rows of the home screen too
+const offHome = home + read('src/components/stock/HomeCards.tsx') + `<strong>${read('src/lib/workshop/slides.ts').match(/WORKSHOP_TITLE = '([^']+)'/)[1]}</strong>`
+for (const row of T.TOUR_ROWS_OFF) check(`the tour row "${row.he}" (schedule off) is a real row of the employee home`, offHome.includes(`<strong>${row.he}</strong>`))
+check('the tour with the schedule off never mentions shifts or checklists', !/משמרות|סידור|צ׳קליסט/.test(JSON.stringify([T.TOUR_ROWS_OFF, T.TOUR_SLIDES_OFF])) && T.TOUR_SLIDES_OFF.every((s) => s.row === null || T.TOUR_ROWS_OFF.some((r) => r.id === s.row)))
 check('the constraints slide uses the owner\'s three options and the weekly days-off limit', T.TOUR_SLIDES.find((s) => s.key === 'schedule').points.join(' ').includes('לא יכול/ה משמרת בוקר') && T.TOUR_SLIDES.find((s) => s.key === 'schedule').points.join(' ').includes('יום חופש כל היום'))
 check('the slide index is always clamped', T.clampSlide(-3) === 0 && T.clampSlide(99) === T.TOUR_SLIDES.length - 1 && T.clampSlide(Number.NaN) === 0 && T.isLastSlide(T.TOUR_SLIDES.length - 1) && !T.isLastSlide(0))
 const tour = read('src/components/staff/StaffTour.tsx')

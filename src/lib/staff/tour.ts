@@ -5,7 +5,7 @@
 // below. Each slide that is about a row of the home screen carries that row's id; the check compares the labels here with
 // the real screen (EmployeeDashboardView) so the miniature cannot drift from it. Hebrew only, like the rest of staff.
 
-export type TourRowId = 'shift' | 'orders' | 'events' | 'profile'
+export type TourRowId = 'shift' | 'orders' | 'events' | 'profile' | 'shortages' | 'workshop' | 'feedback'
 
 /** The rows of the home screen the tour shows, in the order the screen has them. `he` equals the real row's label. */
 export const TOUR_ROWS: readonly { id: TourRowId; he: string }[] = [
@@ -16,7 +16,7 @@ export const TOUR_ROWS: readonly { id: TourRowId; he: string }[] = [
 ]
 
 export interface TourSlide {
-  key: 'overview' | 'checklists' | 'schedule' | 'orders' | 'profile' | 'alerts'
+  key: 'overview' | 'checklists' | 'schedule' | 'orders' | 'profile' | 'alerts' | 'shortages' | 'workshop' | 'feedback'
   /** the row to light in the miniature; null = the whole screen (overview) or none (alerts) */
   row: TourRowId | null
   title: string
@@ -86,5 +86,21 @@ export const TOUR_SLIDES: readonly TourSlide[] = [
   },
 ]
 
-export const clampSlide = (i: number): number => Math.max(0, Math.min(TOUR_SLIDES.length - 1, Math.trunc(Number.isFinite(i) ? i : 0)))
-export const isLastSlide = (i: number): boolean => clampSlide(i) === TOUR_SLIDES.length - 1
+// The same tour while the owner has the schedule switched off (lib/features/rules.ts, 2027-01-01): only what there is to use.
+export const TOUR_ROWS_OFF: readonly { id: TourRowId; he: string }[] = [
+  { id: 'shortages', he: 'דיווח על חוסרים' },
+  { id: 'workshop', he: 'סדנת קפה מקצועית' },
+  { id: 'feedback', he: 'בקשה או משוב' },
+  { id: 'profile', he: 'הפרופיל שלי' },
+]
+export const TOUR_SLIDES_OFF: readonly TourSlide[] = [
+  { key: 'overview', row: null, title: 'זה אזור הצוות שלכם', lead: 'כל מה שצריך בעבודה במקום אחד. נעבור על זה בקצרה.', points: ['למעלה: עדכונים והתראות שמחכים לכם.', 'מתחת: דיווח על חוסרים, סדנת הקפה ושליחת בקשה להנהלה.', 'מנהלים רואים כאן גם כלי ניהול, לפי התפקיד.'] },
+  { key: 'shortages', row: 'shortages', title: 'נגמר משהו? מדווחים', lead: 'מקלידים אות או שתיים, לוחצים על הפריט ושולחים.', points: ['למשל: ח, ואז חלב. אפשר לבחור כמה פריטים ולשלוח יחד.', 'אם משהו רק עומד להיגמר, לוחצים על הרשימה למטה ומשנים.', 'רואים גם מה כבר דווח בסניף ומה כבר הוזמן.'] },
+  { key: 'workshop', row: 'workshop', title: 'סדנת קפה מקצועית', lead: 'המצגת של הסדנה, פתוחה תמיד.', points: ['אפשר לחזור אליה בכל זמן, גם באמצע משמרת.'] },
+  { key: 'feedback', row: 'feedback', title: 'בקשה או משוב', lead: 'כותבים ישירות להנהלה.', points: ['בקשה, רעיון או תקלה באפליקציה.', 'רואים מתי קראו את הפנייה ומתי היא טופלה.'] },
+  TOUR_SLIDES.find((s) => s.key === 'profile')!,
+  { key: 'alerts', row: null, title: 'ההתראות פעילות', lead: 'כך תדעו שמה שדיווחתם עליו הגיע, ועל הודעות מהמנהלים, גם כשהטלפון נעול.', points: TOUR_SLIDES.find((s) => s.key === 'alerts')!.points },
+]
+
+export const clampSlide = (i: number, count = TOUR_SLIDES.length): number => Math.max(0, Math.min(count - 1, Math.trunc(Number.isFinite(i) ? i : 0)))
+export const isLastSlide = (i: number, count = TOUR_SLIDES.length): boolean => clampSlide(i, count) === count - 1

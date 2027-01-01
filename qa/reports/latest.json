@@ -2,35 +2,35 @@
   "version": 1,
   "suite": "dashboard",
   "run": {
-    "startedAt": "2026-11-06T22:33:55.517Z",
-    "finishedAt": "2026-11-06T22:53:58.956Z",
-    "durationMs": 1203439,
+    "startedAt": "2027-01-01T10:00:42.340Z",
+    "finishedAt": "2027-01-01T10:24:26.964Z",
+    "durationMs": 1424624,
     "source": "local",
-    "commit": "0106cda2afdfc5cffd0c387ee61d21a25470ae73",
-    "ref": "claude/youthful-euler-x2gvqa",
+    "commit": "30efdb7a711728594e0051483a61a4b66e50828a",
+    "ref": "claude/staff-shortages",
     "host": "local"
   },
-  "status": "pass",
+  "status": "fail",
   "totals": {
-    "tests": 121,
-    "passed": 120,
-    "failed": 0,
+    "tests": 148,
+    "passed": 147,
+    "failed": 1,
     "flaky": 0,
-    "skipped": 1
+    "skipped": 0
   },
   "stages": [
     {
       "id": "static",
       "title": "בדיקה סטטית: טיפוסים, מסד נתונים, סודות ותלויות",
       "status": "pass",
-      "durationMs": 6216,
+      "durationMs": 6713,
       "tests": [
         {
           "id": "static.typecheck",
           "title": "TypeScript מתקמפל בלי שגיאות (tsc --noEmit)",
           "status": "pass",
           "category": "static",
-          "durationMs": 2734,
+          "durationMs": 4509,
           "checks": [
             {
               "what": "בדיקה",
@@ -45,7 +45,7 @@
           "title": "שמות המיגרציות לפי הכלל (YYYYMMDDHHMMSS_snake_case)",
           "status": "pass",
           "category": "sql",
-          "durationMs": 1,
+          "durationMs": 0,
           "checks": [
             {
               "what": "badly named:",
@@ -55,8 +55,8 @@
             },
             {
               "what": "two migrations share a timestamp:",
-              "expected": "35",
-              "actual": "35",
+              "expected": "36",
+              "actual": "36",
               "ok": true
             }
           ]
@@ -66,7 +66,7 @@
           "title": "אין פונקציה עם שתי חתימות (PGRST203)",
           "status": "pass",
           "category": "sql",
-          "durationMs": 15,
+          "durationMs": 20,
           "checks": [
             {
               "what": "overloaded:",
@@ -81,7 +81,7 @@
           "title": "כל פונקציה חדשה נעולה לדפדפן (revoke מ־public/anon/authenticated)",
           "status": "pass",
           "category": "security",
-          "durationMs": 13,
+          "durationMs": 20,
           "checks": [
             {
               "what": "not revoked:",
@@ -96,7 +96,7 @@
           "title": "כל טבלה חדשה עם RLS",
           "status": "pass",
           "category": "security",
-          "durationMs": 3,
+          "durationMs": 10,
           "checks": [
             {
               "what": "no RLS:",
@@ -111,7 +111,7 @@
           "title": "אין סודות בקבצים שבגיט",
           "status": "pass",
           "category": "security",
-          "durationMs": 15,
+          "durationMs": 57,
           "checks": [
             {
               "what": "possible secrets:",
@@ -126,7 +126,7 @@
           "title": "כל נתיב API נעול או ברשימת הציבוריים שנבדקה",
           "status": "pass",
           "category": "security",
-          "durationMs": 5,
+          "durationMs": 21,
           "checks": [
             {
               "what": "unguarded:",
@@ -141,7 +141,7 @@
           "title": "רכיב דפדפן לא מגיע (גם לא דרך קבצים אחרים) לקוד שרץ רק בשרת (node:… / server-only)",
           "status": "pass",
           "category": "static",
-          "durationMs": 132,
+          "durationMs": 202,
           "checks": [
             {
               "what": "browser code that reaches server-only code:",
@@ -156,7 +156,7 @@
           "title": "אין חולשות קריטיות או גבוהות חדשות בספריות של הייצור (npm audit)",
           "status": "pass",
           "category": "security",
-          "durationMs": 3297,
+          "durationMs": 1874,
           "checks": [
             {
               "what": "new high/critical advisories:",
@@ -187,25 +187,32 @@
       "id": "checks",
       "title": "בדיקות הרגרסיה הקיימות (check:* ו־verify:*)",
       "status": "pass",
-      "durationMs": 76145,
+      "durationMs": 67260,
       "tests": [
         {
           "id": "checks.check:a11y-scope",
           "title": "check:a11y-scope",
-          "status": "skip",
+          "status": "pass",
           "category": "regression",
-          "durationMs": 0,
-          "detail": "the real a11y-widget package is not installed on this machine (stand-in); GitHub Actions runs it"
+          "durationMs": 650,
+          "checks": [
+            {
+              "what": "exit 0. ✓ 36 passed, 0 failed",
+              "expected": "כן",
+              "actual": "כן",
+              "ok": true
+            }
+          ]
         },
         {
           "id": "checks.check:app-layout",
           "title": "check:app-layout",
           "status": "pass",
           "category": "regression",
-          "durationMs": 6999,
+          "durationMs": 3726,
           "checks": [
             {
-              "what": "exit 0. App layout checks: 237 passed. Synthetic-data previews: /home/user/Sarcafe-Portal/.codex/verification/app-polish\n",
+              "what": "exit 0. App layout checks: 221 passed. Synthetic-data previews: C:\\Users\\Johnathan\\Desktop\\sarcafe\\.codex\\verification\\app-polish\n",
               "expected": "כן",
               "actual": "כן",
               "ok": true
@@ -217,7 +224,7 @@
           "title": "check:branch-manager",
           "status": "pass",
           "category": "regression",
-          "durationMs": 570,
+          "durationMs": 724,
           "checks": [
             {
               "what": "exit 0. ✓ 93 passed, 0 failed",
@@ -232,7 +239,7 @@
           "title": "check:checklist-issues",
           "status": "pass",
           "category": "regression",
-          "durationMs": 699,
+          "durationMs": 799,
           "checks": [
             {
               "what": "exit 0. ✓ 42 passed, 0 failed",
@@ -247,7 +254,7 @@
           "title": "check:checklist-window",
           "status": "pass",
           "category": "regression",
-          "durationMs": 667,
+          "durationMs": 790,
           "checks": [
             {
               "what": "exit 0. ✓ 116 passed, 0 failed",
@@ -262,10 +269,10 @@
           "title": "check:intro",
           "status": "pass",
           "category": "regression",
-          "durationMs": 1119,
+          "durationMs": 1200,
           "checks": [
             {
-              "what": "exit 0. ok: 446 passed, 0 failed",
+              "what": "exit 0. ok: 448 passed, 0 failed",
               "expected": "כן",
               "actual": "כן",
               "ok": true
@@ -277,7 +284,7 @@
           "title": "check:loyalty-signup",
           "status": "pass",
           "category": "regression",
-          "durationMs": 615,
+          "durationMs": 737,
           "checks": [
             {
               "what": "exit 0. 72 passed, 0 failed",
@@ -292,7 +299,7 @@
           "title": "check:notifications-gate",
           "status": "pass",
           "category": "regression",
-          "durationMs": 548,
+          "durationMs": 683,
           "checks": [
             {
               "what": "exit 0.   ✓ the extra columns are read APART from the session and tolerantly: a missing column or a failed read never signs anyone out or locks anyone in | ✓ 4…",
@@ -307,10 +314,10 @@
           "title": "check:onboarding-wizard",
           "status": "pass",
           "category": "regression",
-          "durationMs": 647,
+          "durationMs": 768,
           "checks": [
             {
-              "what": "exit 0.   ✓ success returns to /staff/onboarding?linked=1, failure to /staff/onboarding?error=..., both clear the cookie | ✓ 87 passed, 0 failed",
+              "what": "exit 0.   ✓ success returns to /staff/onboarding?linked=1, failure to /staff/onboarding?error=..., both clear the cookie | ✓ 92 passed, 0 failed",
               "expected": "כן",
               "actual": "כן",
               "ok": true
@@ -322,7 +329,7 @@
           "title": "check:payslips",
           "status": "pass",
           "category": "regression",
-          "durationMs": 693,
+          "durationMs": 754,
           "checks": [
             {
               "what": "exit 0.   ✓ one id that is not yours fails the whole zip (nothing partial) | 25 passed, 0 failed",
@@ -337,7 +344,7 @@
           "title": "check:pos-access",
           "status": "pass",
           "category": "regression",
-          "durationMs": 691,
+          "durationMs": 783,
           "checks": [
             {
               "what": "exit 0. POS access checks: 37 passed\n",
@@ -352,10 +359,10 @@
           "title": "check:schedule",
           "status": "pass",
           "category": "regression",
-          "durationMs": 14305,
+          "durationMs": 11993,
           "checks": [
             {
-              "what": "exit 0. 287 passed, 0 failed",
+              "what": "exit 0. 314 passed, 0 failed",
               "expected": "כן",
               "actual": "כן",
               "ok": true
@@ -367,7 +374,7 @@
           "title": "check:security",
           "status": "pass",
           "category": "security",
-          "durationMs": 12357,
+          "durationMs": 11522,
           "checks": [
             {
               "what": "exit 0.   ✓ cron bearer: wrong secret fails |   ✓ cron bearer: missing header fails | 51 passed, 0 failed",
@@ -382,10 +389,10 @@
           "title": "check:staff-access",
           "status": "pass",
           "category": "regression",
-          "durationMs": 2239,
+          "durationMs": 1067,
           "checks": [
             {
-              "what": "exit 0. Staff access checks: 109 passed\n",
+              "what": "exit 0. Staff access checks: 110 passed\n",
               "expected": "כן",
               "actual": "כן",
               "ok": true
@@ -397,10 +404,10 @@
           "title": "check:staff-push",
           "status": "pass",
           "category": "regression",
-          "durationMs": 686,
+          "durationMs": 750,
           "checks": [
             {
-              "what": "exit 0.   ✓ vercel.json has no sub-daily cron (it would fail the deploy on the Hobby plan) | 118 passed, 0 failed",
+              "what": "exit 0.   ✓ vercel.json has no sub-daily cron (it would fail the deploy on the Hobby plan) | 120 passed, 0 failed",
               "expected": "כן",
               "actual": "כן",
               "ok": true
@@ -412,7 +419,7 @@
           "title": "check:staff-themes",
           "status": "pass",
           "category": "regression",
-          "durationMs": 603,
+          "durationMs": 751,
           "checks": [
             {
               "what": "exit 0. ✓ 181 passed, 0 failed",
@@ -427,7 +434,7 @@
           "title": "verify:checklist-sql",
           "status": "pass",
           "category": "sql",
-          "durationMs": 3130,
+          "durationMs": 1920,
           "checks": [
             {
               "what": "exit 0. 52 passed, 0 failed",
@@ -442,7 +449,7 @@
           "title": "verify:onboarding-sql",
           "status": "pass",
           "category": "sql",
-          "durationMs": 3204,
+          "durationMs": 1971,
           "checks": [
             {
               "what": "exit 0.   ✓ missing session provenance fails closed | 49 passed, 0 failed",
@@ -457,10 +464,25 @@
           "title": "verify:schedule-sql",
           "status": "pass",
           "category": "sql",
-          "durationMs": 14025,
+          "durationMs": 12432,
           "checks": [
             {
-              "what": "exit 0. 432 passed, 0 failed",
+              "what": "exit 0. 433 passed, 0 failed",
+              "expected": "כן",
+              "actual": "כן",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "checks.verify:stock-sql",
+          "title": "verify:stock-sql",
+          "status": "pass",
+          "category": "sql",
+          "durationMs": 1832,
+          "checks": [
+            {
+              "what": "exit 0. 39 passed, 0 failed",
               "expected": "כן",
               "actual": "כן",
               "ok": true
@@ -472,7 +494,7 @@
           "title": "verify:waitlist-sql",
           "status": "pass",
           "category": "sql",
-          "durationMs": 12345,
+          "durationMs": 11406,
           "checks": [
             {
               "what": "exit 0. 60 passed, 0 failed",
@@ -488,14 +510,14 @@
       "id": "unit",
       "title": "לוגיקה: החיפוש, ההודעות, הצבעים והדוח",
       "status": "pass",
-      "durationMs": 385,
+      "durationMs": 683,
       "tests": [
         {
           "id": "unit.load",
           "title": "המודולים נטענים כקוד TypeScript אמיתי",
           "status": "pass",
           "category": "unit",
-          "durationMs": 296,
+          "durationMs": 317,
           "checks": [
             {
               "what": "expected true",
@@ -510,12 +532,12 @@
           "title": "אינדקס הכלים: מזהים ייחודיים, כתובות פנימיות, קבוצות הבית קיימות",
           "status": "pass",
           "category": "unit",
-          "durationMs": 1,
+          "durationMs": 0,
           "checks": [
             {
               "what": "duplicate ids",
-              "expected": "43",
-              "actual": "43",
+              "expected": "50",
+              "actual": "50",
               "ok": true
             },
             {
@@ -534,10 +556,10 @@
         },
         {
           "id": "unit.index-access",
-          "title": "החיפוש לא מציע לאף אחד עמוד שהשרת יחסום בפניו (מול middleware.ts)",
+          "title": "החיפוש לא מציע לאף אחד עמוד שהשרת יחסום בפניו (מול proxy.ts)",
           "status": "pass",
           "category": "security",
-          "durationMs": 0,
+          "durationMs": 1,
           "checks": [
             {
               "what": "could not read OP_ONLY_PREFIXES",
@@ -599,11 +621,110 @@
           ]
         },
         {
+          "id": "unit.feature-rules",
+          "title": "הבעלים מכבה חלק באפליקציה: עובדים לא רואים אותו בשום מקום, וערך חסר או מקולקל נחשב כבוי",
+          "status": "pass",
+          "category": "security",
+          "durationMs": 4,
+          "checks": [
+            {
+              "what": "null",
+              "expected": "{\"schedule\":false,\"checklists\":false}",
+              "actual": "{\"schedule\":false,\"checklists\":false}",
+              "ok": true
+            },
+            {
+              "what": "undefined",
+              "expected": "{\"schedule\":false,\"checklists\":false}",
+              "actual": "{\"schedule\":false,\"checklists\":false}",
+              "ok": true
+            },
+            {
+              "what": "\"x\"",
+              "expected": "{\"schedule\":false,\"checklists\":false}",
+              "actual": "{\"schedule\":false,\"checklists\":false}",
+              "ok": true
+            },
+            {
+              "what": "[]",
+              "expected": "{\"schedule\":false,\"checklists\":false}",
+              "actual": "{\"schedule\":false,\"checklists\":false}",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "unit.stock-search",
+          "title": "חיפוש חוסרים: \"ח\" מציע חלב ראשון, ואות אחת, שגיאת כתיב, מילה נרדפת ומקלדת באנגלית מוצאות את הפריט",
+          "status": "pass",
+          "category": "unit",
+          "durationMs": 142,
+          "checks": [
+            {
+              "what": "items read from the migration",
+              "expected": "52",
+              "actual": "52",
+              "ok": true
+            },
+            {
+              "what": "categories read from the migration",
+              "expected": "23",
+              "actual": "23",
+              "ok": true
+            },
+            {
+              "what": "first suggestion:",
+              "expected": "[]",
+              "actual": "[]",
+              "ok": true
+            },
+            {
+              "what": "nothing typed",
+              "expected": "[]",
+              "actual": "[]",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "unit.stock-access",
+          "title": "חוסרים: עובד/ת מדווח/ת בסניף שלו/ה, מנהל/ת עוקב/ת בסניף שלו/ה, בעלים ומפתח/ת בכולם; פניות: בעלים ומפתח/ת בלבד",
+          "status": "pass",
+          "category": "security",
+          "durationMs": 0,
+          "checks": [
+            {
+              "what": "report at another branch",
+              "expected": "[true,false,false,true,false]",
+              "actual": "[true,false,false,true,false]",
+              "ok": true
+            },
+            {
+              "what": "follow a branch",
+              "expected": "[true,true,false,false,true]",
+              "actual": "[true,true,false,false,true]",
+              "ok": true
+            },
+            {
+              "what": "a manager follows another branch",
+              "expected": "false",
+              "actual": "false",
+              "ok": true
+            },
+            {
+              "what": "keep the catalog",
+              "expected": "[true,true,false,true]",
+              "actual": "[true,true,false,true]",
+              "ok": true
+            }
+          ]
+        },
+        {
           "id": "unit.kiosk-pin-rules",
           "title": "קוד צוות לקיוסק מלוח הבקרה: רק 6–8 ספרות שאי אפשר לנחש, ונשמר רק כרשומה של האפליקציה",
           "status": "pass",
           "category": "security",
-          "durationMs": 23,
+          "durationMs": 16,
           "checks": [
             {
               "what": "12345 refused",
@@ -636,7 +757,7 @@
           "title": "מלאי מהקיוסק: רק הקטגוריות של המלאי החי, מצב כל סוג (כמות 0 = אזל), ורק פריט מהרשימה ניתן לעדכון",
           "status": "pass",
           "category": "unit",
-          "durationMs": 2,
+          "durationMs": 1,
           "checks": [
             {
               "what": "only live categories",
@@ -669,7 +790,7 @@
           "title": "אשף ההתקנה: ה־QR ש־Android קורא (רכיב, הורדה, טביעת התעודה בפורמט הנכון, Wi‑Fi), וקלט לא תקין נדחה",
           "status": "pass",
           "category": "unit",
-          "durationMs": 1,
+          "durationMs": 2,
           "checks": [
             {
               "what": "URL-safe base64, no padding",
@@ -735,7 +856,7 @@
           "title": "הודעת 07:00: הודעה אחת, שני דוחות, עבר/נכשל, וקישור לבעיות כשמשהו נכשל; דוח שלא הגיע = כישלון",
           "status": "pass",
           "category": "unit",
-          "durationMs": 14,
+          "durationMs": 6,
           "checks": [
             {
               "what": "ערך",
@@ -768,7 +889,7 @@
           "title": "תפקידים לפי מי שמחובר: בעלים, מנהל/ת סניף, עובד/ת, מפתח",
           "status": "pass",
           "category": "unit",
-          "durationMs": 0,
+          "durationMs": 1,
           "checks": [
             {
               "what": "ערך",
@@ -795,7 +916,7 @@
           "title": "חיפוש בעברית: התאמה, תחילית ה/ב/ל, שגיאות כתיב, אנגלית ומילים נרדפות",
           "status": "pass",
           "category": "unit",
-          "durationMs": 29,
+          "durationMs": 16,
           "checks": [
             {
               "what": "ערך",
@@ -828,7 +949,7 @@
           "title": "השלמה אוטומטית והצעה \"התכוונת ל\"",
           "status": "pass",
           "category": "unit",
-          "durationMs": 1,
+          "durationMs": 2,
           "checks": [
             {
               "what": "ערך",
@@ -855,7 +976,7 @@
           "title": "הצעות לפי שעה, תפקיד והיסטוריה (צ׳קליסט פתיחה בבוקר, סגירה בערב)",
           "status": "pass",
           "category": "unit",
-          "durationMs": 1,
+          "durationMs": 0,
           "checks": [
             {
               "what": "ערך",
@@ -921,7 +1042,7 @@
           "title": "הודעה לצוות: מנוקה מתווים מוסתרים וזיוף כיוון, עד 280 תווים",
           "status": "pass",
           "category": "security",
-          "durationMs": 0,
+          "durationMs": 1,
           "checks": [
             {
               "what": "ערך",
@@ -981,7 +1102,7 @@
           "title": "אפשר לכוון למשמרת מאתמול ועד שבועיים קדימה בלבד",
           "status": "pass",
           "category": "unit",
-          "durationMs": 1,
+          "durationMs": 0,
           "checks": [
             {
               "what": "expected true",
@@ -1140,7 +1261,7 @@
           "title": "הדוח: כל בדיקה כותבת מה היה צפוי ומה קרה בפועל; כישלון מוצג קודם, גם שגיאה שאינה בדיקה; והדוח עומד בחוזה",
           "status": "pass",
           "category": "unit",
-          "durationMs": 2,
+          "durationMs": 5,
           "checks": [
             {
               "what": "a passing test keeps its checks",
@@ -1173,7 +1294,7 @@
           "title": "חוזה הדוח: הדוח שנשלח עם הקוד תקין, ושדה לא מוכר נדחה",
           "status": "pass",
           "category": "unit",
-          "durationMs": 12,
+          "durationMs": 11,
           "checks": [
             {
               "what": "בדיקה",
@@ -1192,6 +1313,96 @@
               "expected": "כן",
               "actual": "כן",
               "ok": true
+            },
+            {
+              "what": "the shipped report has at least one test",
+              "expected": "כן",
+              "actual": "כן",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "unit.fixture-rules",
+          "title": "הנתונים המדומים עומדים בכללי מסד הנתונים בכל יום בשבוע ובקצוות הלוח: משמרת בתוך השבוע שלה, שבוע מתחיל בראשון, שבוע אחד לסניף",
+          "status": "pass",
+          "category": "regression",
+          "durationMs": 121,
+          "checks": [
+            {
+              "what": "fixture breaks a database rule (78 days checked):",
+              "expected": "[]",
+              "actual": "[]",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "unit.qa-clock",
+          "title": "שעון ה־QA: כל הדפדפן והשרת זזים יחד, תאריך מערך לא זז, Intl ותתי־מחלקות של Date עובדים; רגעי הסריקה נכונים",
+          "status": "pass",
+          "category": "regression",
+          "durationMs": 33,
+          "checks": [
+            {
+              "what": "Date.now() moved 3 days",
+              "expected": "3",
+              "actual": "3",
+              "ok": true
+            },
+            {
+              "what": "new Date() moved 3 days",
+              "expected": "3",
+              "actual": "3",
+              "ok": true
+            },
+            {
+              "what": "new Date(0) did not move",
+              "expected": "0",
+              "actual": "0",
+              "ok": true
+            },
+            {
+              "what": "a parsed date did not move",
+              "expected": "1767225600000",
+              "actual": "1767225600000",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "unit.clock-reads",
+          "title": "בדיקות האפליקציה והנתונים המדומים קוראים את שעון ה־QA, לא את השעון האמיתי (מלבד מדידת זמן)",
+          "status": "pass",
+          "category": "regression",
+          "durationMs": 1,
+          "checks": [
+            {
+              "what": "reads the real clock where it means \"now\" (use now()/nowIso() from qa/lib/clock.mjs):\n",
+              "expected": "[]",
+              "actual": "[]",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "unit.sweep-optout",
+          "title": "בדיקה שיוצאת מסריקת התאריכים חייבת לכתוב למה; בלי סיבה הסוויטה נעצרת",
+          "status": "pass",
+          "category": "regression",
+          "durationMs": 1,
+          "checks": [
+            {
+              "what": "leaving the sweep without a reason stops the suite",
+              "expected": "תואם /without a sweepReason/",
+              "actual": "QA: probe.x leaves the calendar sweep without a sweepReason",
+              "ok": true
+            },
+            {
+              "what": "tests are in the sweep unless they say otherwise",
+              "expected": "[[\"probe.y\",false],[\"probe.z\",true]]",
+              "actual": "[[\"probe.y\",false],[\"probe.z\",true]]",
+              "ok": true
             }
           ]
         }
@@ -1201,14 +1412,14 @@
       "id": "security",
       "title": "אבטחה מול האפליקציה הרצה",
       "status": "pass",
-      "durationMs": 1414,
+      "durationMs": 1154,
       "tests": [
         {
           "id": "security.probe-signed-out",
-          "title": "כל 97 נתיבי ה־API: בלי התחברות לא מקבלים מידע פרטי ולא נופלים (500)",
+          "title": "כל 103 נתיבי ה־API: בלי התחברות לא מקבלים מידע פרטי ולא נופלים (500)",
           "status": "pass",
           "category": "security",
-          "durationMs": 877,
+          "durationMs": 755,
           "checks": [
             {
               "what": "problems:",
@@ -1223,7 +1434,7 @@
           "title": "כתיבה מאתר זר נחסמת (403) גם עם עוגיית התחברות",
           "status": "pass",
           "category": "security",
-          "durationMs": 29,
+          "durationMs": 7,
           "checks": [
             {
               "what": "/api/owner/team-message",
@@ -1256,7 +1467,7 @@
           "title": "שליחת טופס רגיל (לא JSON) להודעה לצוות נדחית",
           "status": "pass",
           "category": "security",
-          "durationMs": 11,
+          "durationMs": 6,
           "checks": [
             {
               "what": "got 400",
@@ -1271,7 +1482,7 @@
           "title": "כותרות האבטחה בכל עמוד (מסגור, nosniff, HSTS, הרשאות, בלי X-Powered-By)",
           "status": "pass",
           "category": "security",
-          "durationMs": 224,
+          "durationMs": 241,
           "checks": [
             {
               "what": "/login",
@@ -1304,7 +1515,7 @@
           "title": "תשובות פרטיות לא נשמרות במטמון (no-store)",
           "status": "pass",
           "category": "security",
-          "durationMs": 81,
+          "durationMs": 51,
           "checks": [
             {
               "what": "/api/owner/team-message?branch=givat-haviva",
@@ -1337,28 +1548,28 @@
           "title": "עמודי הצוות והניהול שולחים מי שלא מחובר להתחברות",
           "status": "pass",
           "category": "security",
-          "durationMs": 15,
+          "durationMs": 8,
           "checks": [
             {
-              "what": "/owner/dashboard → 307 http://localhost:3399/login",
+              "what": "/owner/dashboard → 307 /login",
               "expected": "כן",
               "actual": "כן",
               "ok": true
             },
             {
-              "what": "/staff → 307 http://localhost:3399/login?next=%2Fstaff",
+              "what": "/staff → 307 /login?next=%2Fstaff",
               "expected": "כן",
               "actual": "כן",
               "ok": true
             },
             {
-              "what": "/staff/dev → 307 http://localhost:3399/login?next=%2Fstaff%2Fdev",
+              "what": "/staff/dev → 307 /login?next=%2Fstaff%2Fdev",
               "expected": "כן",
               "actual": "כן",
               "ok": true
             },
             {
-              "what": "/staff/dev/qa → 307 http://localhost:3399/login?next=%2Fstaff%2Fdev%2Fqa",
+              "what": "/staff/dev/qa → 307 /login?next=%2Fstaff%2Fdev%2Fqa",
               "expected": "כן",
               "actual": "כן",
               "ok": true
@@ -1370,10 +1581,10 @@
           "title": "עובד/ת לא נכנס/ת ללוח הבעלים ולא לסקירת ה־QA",
           "status": "pass",
           "category": "security",
-          "durationMs": 78,
+          "durationMs": 33,
           "checks": [
             {
-              "what": "employee on /owner/dashboard → 307 http://localhost:3399/no-access",
+              "what": "employee on /owner/dashboard → 307 /no-access",
               "expected": "כן",
               "actual": "כן",
               "ok": true
@@ -1397,7 +1608,7 @@
           "title": "ה־API של הבעלים סגור בפני עובדים ומנהלים שאינם בעלים",
           "status": "pass",
           "category": "security",
-          "durationMs": 45,
+          "durationMs": 20,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -1430,7 +1641,7 @@
           "title": "דוח ה־QA מתקבל רק עם הסוד, בגודל סביר ובמבנה הנכון",
           "status": "pass",
           "category": "security",
-          "durationMs": 41,
+          "durationMs": 25,
           "checks": [
             {
               "what": "no secret",
@@ -1463,7 +1674,7 @@
           "title": "לפני המיגרציה: שמירת הדוח עונה \"עוד לא מוכן\" ולא נופלת",
           "status": "pass",
           "category": "recovery",
-          "durationMs": 13,
+          "durationMs": 7,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -1485,7 +1696,7 @@
       "id": "features",
       "title": "התכונות החדשות: הודעה לצוות והיסטוריית החיפוש",
       "status": "pass",
-      "durationMs": 1163,
+      "durationMs": 1533,
       "tests": [
         {
           "id": "features.reset",
@@ -1499,7 +1710,7 @@
           "title": "מסך ההודעה מקבל את הצוות, מי הפעיל התראות והמשמרות המפורסמות בלבד",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 22,
+          "durationMs": 11,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -1532,7 +1743,7 @@
           "title": "\"כל הצוות\": נשלח רק למי שהפעיל התראות, השולח לא מקבל, לא פעילים ועובדי סניף אחר לא מקבלים",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 25,
+          "durationMs": 13,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -1565,7 +1776,7 @@
           "title": "משמרת מסוימת: נשלח למשובצים שהפעילו התראות בלבד",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 30,
+          "durationMs": 13,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -1598,7 +1809,7 @@
           "title": "עובד/ת אחד/ת במשמרת: רק אליו/ה",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 45,
+          "durationMs": 22,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -1625,7 +1836,7 @@
           "title": "מי שלא הפעיל/ה התראות לא מקבל/ת, וההודעה לא נשלחת",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 45,
+          "durationMs": 21,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -1652,7 +1863,7 @@
           "title": "אותה בקשה פעמיים (לחיצה כפולה, ניסיון חוזר) נשלחת פעם אחת",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 50,
+          "durationMs": 24,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -1685,7 +1896,7 @@
           "title": "מנהל/ת סניף: שולח/ת בסניף שלו/ה בלבד, ולא מקבל/ת את ההודעה של עצמו/ה",
           "status": "pass",
           "category": "security",
-          "durationMs": 54,
+          "durationMs": 28,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -1718,7 +1929,7 @@
           "title": "עובד/ת ומי שלא מחובר לא יכולים לשלוח",
           "status": "pass",
           "category": "security",
-          "durationMs": 78,
+          "durationMs": 35,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -1751,7 +1962,7 @@
           "title": "משמרת לא מפורסמת, ישנה, רחוקה, של סניף אחר או מומצאת: נדחית באותה תשובה",
           "status": "pass",
           "category": "security",
-          "durationMs": 106,
+          "durationMs": 48,
           "checks": [
             {
               "what": "c0000000-0000-4000-8000-000000000005",
@@ -1784,7 +1995,7 @@
           "title": "בקשה לא תקינה נדחית (400) לפני שנוגעים במשהו",
           "status": "pass",
           "category": "security",
-          "durationMs": 59,
+          "durationMs": 24,
           "checks": [
             {
               "what": "{\"branch\":\"givat-haviva\",\"audience\":\"all\",\"shiftId\":\"c0000000-0000-4000-8000-000",
@@ -1817,7 +2028,7 @@
           "title": "תווים מוסתרים וזיוף כיוון מנוקים לפני השמירה",
           "status": "pass",
           "category": "security",
-          "durationMs": 26,
+          "durationMs": 12,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -1838,7 +2049,7 @@
           "title": "הגבלת קצב: 6 הודעות ב־10 דקות לשולח, השביעית נדחית (429)",
           "status": "pass",
           "category": "security",
-          "durationMs": 169,
+          "durationMs": 78,
           "checks": [
             {
               "what": "ערך",
@@ -1853,7 +2064,7 @@
           "title": "כשמגביל הקצב לא עונה ההודעה לא יוצאת (נכשל סגור)",
           "status": "pass",
           "category": "survival",
-          "durationMs": 16,
+          "durationMs": 7,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -1874,7 +2085,7 @@
           "title": "לפני המיגרציה: ההודעה נשלחת, ולחיצה כפולה עדיין לא שולחת פעמיים",
           "status": "pass",
           "category": "recovery",
-          "durationMs": 52,
+          "durationMs": 25,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -1895,7 +2106,7 @@
           "title": "מי שקיבל/ה רואה את ההודעה בהתראות, והקישור מוביל לבית",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 24,
+          "durationMs": 12,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -1924,11 +2135,44 @@
           ]
         },
         {
+          "id": "features.unreachable-notice",
+          "title": "עובד/ת בסידור בלי אפליקציה או בלי התראות: הבעלים מקבל/ת התראה אחת עם השם, ולא עוד אחת בכל כניסה",
+          "status": "pass",
+          "category": "e2e",
+          "durationMs": 27,
+          "checks": [
+            {
+              "what": "תשובת השרת",
+              "expected": "HTTP 200",
+              "actual": "HTTP 200",
+              "ok": true
+            },
+            {
+              "what": "one notice",
+              "expected": "1",
+              "actual": "1",
+              "ok": true
+            },
+            {
+              "what": "names the person with notifications off",
+              "expected": "תואם /איתי/",
+              "actual": "איתי בסידור העבודה ולא יקבל/ת הודעות",
+              "ok": true
+            },
+            {
+              "what": "טקסט",
+              "expected": "תואם /ההתראות כבויות/",
+              "actual": "איתי: ההתראות כבויות. שלחו להם את הסידור בוואטסאפ (כפתור \"שיתוף\" בסידור) ובקשו מהם להיכנס לאפליקציה ולהפעיל התראות.",
+              "ok": true
+            }
+          ]
+        },
+        {
           "id": "features.tu-before",
           "title": "לפני המיגרציה: ההיסטוריה עונה \"לא מסונכרן\" והאתר ממשיך לעבוד",
           "status": "pass",
           "category": "recovery",
-          "durationMs": 26,
+          "durationMs": 14,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -1961,7 +2205,7 @@
           "title": "ההיסטוריה עוקבת אחרי האדם: נשמרת, נקראת מכל מכשיר, וכוללת את החיפוש",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 38,
+          "durationMs": 19,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -1994,7 +2238,7 @@
           "title": "מכשיר ישן מצטרף פעם אחת: המספר הגבוה נשמר, איחוד כפול לא מכפיל",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 46,
+          "durationMs": 17,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -2021,7 +2265,7 @@
           "title": "היסטוריה: כלי לא קיים, מזהה זדוני, יותר מ־60 כלים או שדה לא צפוי נדחים",
           "status": "pass",
           "category": "security",
-          "durationMs": 49,
+          "durationMs": 23,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -2054,7 +2298,7 @@
           "title": "איפוס מוחק את ההיסטוריה בכל המכשירים",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 27,
+          "durationMs": 14,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -2081,7 +2325,7 @@
           "title": "דוח QA מתקבל רק מ־GitHub של הפרויקט הזה (OIDC) או עם הסוד; אסימון מזויף, של מאגר אחר, ענף אחר, זרימה אחרת או שפג — נדחה",
           "status": "pass",
           "category": "security",
-          "durationMs": 135,
+          "durationMs": 111,
           "checks": [
             {
               "what": "nothing",
@@ -2114,7 +2358,7 @@
           "title": "הודעת 07:00: אחת ביום, רק למפתח, עם שני הדוחות; כשמשהו נכשל — קישור לבעיות; דוח שלא הגיע = כישלון",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 39,
+          "durationMs": 26,
           "checks": [
             {
               "what": "nothing",
@@ -2141,14 +2385,272 @@
               "ok": true
             }
           ]
+        },
+        {
+          "id": "features.stock-flow",
+          "title": "חוסרים מקצה לקצה: דיווח, התראה למי שעוקב, דיווח חוזר בלי כפילות, הוזמן, הגיע, ועדכון למי שדיווח",
+          "status": "pass",
+          "category": "e2e",
+          "durationMs": 465,
+          "checks": [
+            {
+              "what": "תשובת השרת",
+              "expected": "HTTP 200",
+              "actual": "HTTP 200",
+              "ok": true
+            },
+            {
+              "what": "ערך",
+              "expected": "2",
+              "actual": "2",
+              "ok": true
+            },
+            {
+              "what": "a staff id leaked",
+              "expected": "כן",
+              "actual": "כן",
+              "ok": true
+            },
+            {
+              "what": "private data leaked",
+              "expected": "לא מכיל /@qa\\.sarcafe|p256dh|fcm\\.googleapis|endpoint/i",
+              "actual": "לא נמצא",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "features.stock-cancel",
+          "title": "ביטול דיווח: רק מי שדיווח, ורק כל עוד לא טופל",
+          "status": "pass",
+          "category": "e2e",
+          "durationMs": 30,
+          "checks": [
+            {
+              "what": "תשובת השרת",
+              "expected": "HTTP 409",
+              "actual": "HTTP 409",
+              "ok": true
+            },
+            {
+              "what": "תשובת השרת",
+              "expected": "HTTP 200",
+              "actual": "HTTP 200",
+              "ok": true
+            },
+            {
+              "what": "ערך",
+              "expected": "cancelled",
+              "actual": "cancelled",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "features.stock-roles",
+          "title": "חוסרים: עובד/ת לא מדווח/ת לסניף אחר ולא עוקב/ת; מנהל/ת לא נוגע/ת בסניף אחר; רק מי שמותר משנה את הרשימה",
+          "status": "pass",
+          "category": "security",
+          "durationMs": 69,
+          "checks": [
+            {
+              "what": "תשובת השרת",
+              "expected": "HTTP 403",
+              "actual": "HTTP 403",
+              "ok": true
+            },
+            {
+              "what": "תשובת השרת",
+              "expected": "HTTP 403",
+              "actual": "HTTP 403",
+              "ok": true
+            },
+            {
+              "what": "תשובת השרת",
+              "expected": "HTTP 403",
+              "actual": "HTTP 403",
+              "ok": true
+            },
+            {
+              "what": "תשובת השרת",
+              "expected": "HTTP 403",
+              "actual": "HTTP 403",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "features.stock-validate",
+          "title": "חוסרים: רשימה ריקה, יותר מ־40 פריטים, רמה או מזהה לא מוכרים נדחים",
+          "status": "pass",
+          "category": "security",
+          "durationMs": 25,
+          "checks": [
+            {
+              "what": "[]",
+              "expected": "400",
+              "actual": "400",
+              "ok": true
+            },
+            {
+              "what": "[{\"itemId\":\"3f5b9e96-7ea4-a0bd-228a-202700654bfa\",\"level\":\"o",
+              "expected": "400",
+              "actual": "400",
+              "ok": true
+            },
+            {
+              "what": "[{\"itemId\":\"3f5b9e96-7ea4-a0bd-228a-202700654bfa\",\"level\":\"m",
+              "expected": "400",
+              "actual": "400",
+              "ok": true
+            },
+            {
+              "what": "[{\"itemId\":\"x\",\"level\":\"out\"}]",
+              "expected": "400",
+              "actual": "400",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "features.stock-catalog",
+          "title": "רשימת הפריטים: בעלים, מנהל/ת ומפתח/ת מוסיפים, משנים ומסירים; פריט שהוסר לא מוצע יותר",
+          "status": "pass",
+          "category": "e2e",
+          "durationMs": 78,
+          "checks": [
+            {
+              "what": "תשובת השרת",
+              "expected": "HTTP 200",
+              "actual": "HTTP 200",
+              "ok": true
+            },
+            {
+              "what": "the new item is in the answer",
+              "expected": "כן",
+              "actual": "כן",
+              "ok": true
+            },
+            {
+              "what": "תשובת השרת",
+              "expected": "HTTP 409",
+              "actual": "HTTP 409",
+              "ok": true
+            },
+            {
+              "what": "תשובת השרת",
+              "expected": "HTTP 200",
+              "actual": "HTTP 200",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "features.feedback-flow",
+          "title": "בקשה או משוב: מגיע לבעלים ולמפתח/ת בלבד, והכותב/ת מקבל/ת עדכון כשטופל",
+          "status": "pass",
+          "category": "e2e",
+          "durationMs": 28,
+          "checks": [
+            {
+              "what": "תשובת השרת",
+              "expected": "HTTP 200",
+              "actual": "HTTP 200",
+              "ok": true
+            },
+            {
+              "what": "ערך",
+              "expected": "1",
+              "actual": "1",
+              "ok": true
+            },
+            {
+              "what": "ערך",
+              "expected": "[\"a0000000-0000-4000-8000-000000000001\",\"a0000000-0000-4000-8000-000000000002\"]",
+              "actual": "[\"a0000000-0000-4000-8000-000000000001\",\"a0000000-0000-4000-8000-000000000002\"]",
+              "ok": true
+            },
+            {
+              "what": "another employee does not see it",
+              "expected": "0",
+              "actual": "0",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "features.switches",
+          "title": "כיבוי סידור העבודה והצ׳קליסטים: העובדים לא מגיעים אליהם בשום דרך, הבעלים כן, והפעלה מחזירה הכול",
+          "status": "pass",
+          "category": "security",
+          "durationMs": 166,
+          "checks": [
+            {
+              "what": "תשובת השרת",
+              "expected": "HTTP 200",
+              "actual": "HTTP 200",
+              "ok": true
+            },
+            {
+              "what": "ערך",
+              "expected": "{\"schedule\":false,\"checklists\":false}",
+              "actual": "{\"schedule\":false,\"checklists\":false}",
+              "ok": true
+            },
+            {
+              "what": "an employee still gets /staff/schedule",
+              "expected": "כן",
+              "actual": "כן",
+              "ok": true
+            },
+            {
+              "what": "an employee still gets /staff/checklists",
+              "expected": "כן",
+              "actual": "כן",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "features.branch-listed",
+          "title": "סניף שלא נפתח ללקוחות: עובד לצוות, לא מופיע ברשימה הציבורית, ורק הבעלים פותח אותו",
+          "status": "pass",
+          "category": "security",
+          "durationMs": 46,
+          "checks": [
+            {
+              "what": "תשובת השרת",
+              "expected": "HTTP 403",
+              "actual": "HTTP 403",
+              "ok": true
+            },
+            {
+              "what": "תשובת השרת",
+              "expected": "HTTP 200",
+              "actual": "HTTP 200",
+              "ok": true
+            },
+            {
+              "what": "ערך",
+              "expected": "false",
+              "actual": "false",
+              "ok": true
+            },
+            {
+              "what": "still in the public list",
+              "expected": "כן",
+              "actual": "כן",
+              "ok": true
+            }
+          ]
         }
       ]
     },
     {
       "id": "ui",
       "title": "המסכים בדפדפן אמיתי: לוחות, תפריטים, הודעה, חיפוש וקריאוּת",
-      "status": "pass",
-      "durationMs": 561155,
+      "status": "fail",
+      "durationMs": 589982,
       "tests": [
         {
           "id": "ui.reset",
@@ -2162,7 +2664,7 @@
           "title": "לוח הבעלים: שורה עליונה עם סניפים, פעמון וחשבון; הודעה לצוות; חיפוש; סרגל תחתון",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 1926,
+          "durationMs": 4037,
           "checks": [
             {
               "what": "ערך",
@@ -2195,7 +2697,7 @@
           "title": "בכניסה הראשונה: \"איזה סניף?\" עם מתג הזכוכית, ונסגר בבחירה",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 2583,
+          "durationMs": 1916,
           "checks": [
             {
               "what": "טקסט",
@@ -2216,7 +2718,7 @@
           "title": "פעמון ההתראות נפתח כתפריט הזכוכית; חיובי בירוק, שלילי באדום; \"סימון הכול כנקרא\" עובד",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 3350,
+          "durationMs": 2888,
           "checks": [
             {
               "what": "menu open",
@@ -2249,7 +2751,7 @@
           "title": "רשימת התראות ארוכה: כל שורה בגובה שלה, בלי טקסט על טקסט, נגללת באצבע ולא נפתחת בטעות",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 8851,
+          "durationMs": 7151,
           "checks": [
             {
               "what": "320px: 16 rows",
@@ -2282,7 +2784,7 @@
           "title": "באייפון: השורה העליונה לא מכסה את הכרטיס הראשון, והסרגל התחתון צמוד לתחתית בלי טקסט מתחתיו, גם בגלילה",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 6942,
+          "durationMs": 5614,
           "checks": [
             {
               "what": "/owner/dashboard: the top bar covers the first card by -14 px",
@@ -2315,7 +2817,7 @@
           "title": "תוכן הקיוסק: פס השמירה צמוד לתחתית המסך כל עוד העורך על המסך, בגלילה למטה ובחזרה למעלה, ולא מכסה את הסוף",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 2809,
+          "durationMs": 2682,
           "checks": [
             {
               "what": "the editor and its save bar are on the page",
@@ -2324,13 +2826,13 @@
               "ok": true
             },
             {
-              "what": "scroll 874: the bar is shown while the editor is on screen",
+              "what": "scroll 903: the bar is shown while the editor is on screen",
               "expected": "כן",
               "actual": "כן",
               "ok": true
             },
             {
-              "what": "scroll 874: the bar sits at the bottom of the screen (28 px up)",
+              "what": "scroll 903: the bar sits at the bottom of the screen (28 px up)",
               "expected": "כן",
               "actual": "כן",
               "ok": true
@@ -2348,7 +2850,7 @@
           "title": "הסרגל התחתון קבוע: אותו סרגל בין הלשוניות, בלי טעינה מחדש של הדף, הלשונית נדלקת מיד ולחיצה מהירה שנייה מנצחת",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 20412,
+          "durationMs": 20715,
           "checks": [
             {
               "what": "owner: \"סידור\" lights at the tap",
@@ -2377,14 +2879,47 @@
           ]
         },
         {
+          "id": "ui.day-fill",
+          "title": "שיבוץ יום: המשמרת הראשונה נבחרת לבד, לחיצה על שם משבצת וממשיכה, \"אישור\" שומר ועובר ליום הבא; מי שלא יקבל הודעות מסומן באדום",
+          "status": "pass",
+          "category": "e2e",
+          "durationMs": 6624,
+          "checks": [
+            {
+              "what": "the board offers to fill Sunday 2027-01-10 (the empty fill week)",
+              "expected": "תואם /יום ראשון 0?10[./]0?1$/",
+              "actual": "שיבוץ עובדים ליום ראשון 10.1",
+              "ok": true
+            },
+            {
+              "what": "no shift on 2027-01-10 in the fixture",
+              "expected": "0",
+              "actual": "0",
+              "ok": true
+            },
+            {
+              "what": "the sheet opens on the same day, as empty as the board showed it",
+              "expected": "תואם /^שיבוץ יום ראשון 0?10[./]0?1\\s+0 מתוך/",
+              "actual": "שיבוץ יום ראשון 10/1\n0 מתוך 2 מקומות מאוישים\n07:00–15:00\nבוקר\nעוד ריק\n15:00–19:00\nערב\nעוד ריק\nבוקר ·\n07:00–15:00\nמי עובד/ת במשמרת הזו?\n\nלחצו על השם — וממשיכים לבד למשמרת הבאה.\n\nא\nאיתי\nלא יקבל/ת הודעה…",
+              "ok": true
+            },
+            {
+              "what": "the first shift is selected and asks who works",
+              "expected": "תואם /מי עובד\\/ת במשמרת הזו\\?/",
+              "actual": "שיבוץ יום ראשון 10/1\n0 מתוך 2 מקומות מאוישים\n07:00–15:00\nבוקר\nעוד ריק\n15:00–19:00\nערב\nעוד ריק\nבוקר ·\n07:00–15:00\nמי עובד/ת במשמרת הזו?\n\nלחצו על השם — וממשיכים לבד למשמרת הבאה.\n\nא\nאיתי\nלא יקבל/ת הודעה…",
+              "ok": true
+            }
+          ]
+        },
+        {
           "id": "ui.skeleton-fast",
           "title": "שרת איטי: הסרגל נשאר והשלד של הדף מופיע מיד, והתוכן מחליף אותו כשהוא מגיע",
           "status": "pass",
           "category": "perf",
-          "durationMs": 5227,
+          "durationMs": 4936,
           "checks": [
             {
-              "what": "the skeleton took 129 ms (server answering in 2.5 s)",
+              "what": "the skeleton took 73 ms (server answering in 2.5 s)",
               "expected": "כן",
               "actual": "כן",
               "ok": true
@@ -2408,7 +2943,7 @@
           "title": "חזרה ללשונית שכבר ביקרתם בה: מוצגת מיד, בלי שלד ובלי בקשה לשרת",
           "status": "pass",
           "category": "perf",
-          "durationMs": 8164,
+          "durationMs": 7133,
           "checks": [
             {
               "what": "owner: a skeleton appeared on a revisit",
@@ -2423,7 +2958,7 @@
               "ok": true
             },
             {
-              "what": "owner: the revisit took 990 ms",
+              "what": "owner: the revisit took 966 ms",
               "expected": "כן",
               "actual": "כן",
               "ok": true
@@ -2441,7 +2976,7 @@
           "title": "חזרה אחרי יותר מ־10 שניות: רק המספרים של הלוח נקראים מחדש, במקום, בלי שלד",
           "status": "pass",
           "category": "perf",
-          "durationMs": 15205,
+          "durationMs": 14634,
           "checks": [
             {
               "what": "the live numbers were not re-read on a revisit of an older copy",
@@ -2462,7 +2997,7 @@
           "title": "אחרי שמירה: הדף הבא שמוצג נקרא מהשרת פעם אחת (לא מוצג מצב ישן)",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 5161,
+          "durationMs": 4949,
           "checks": [
             {
               "what": "a notification to mark as read",
@@ -2489,7 +3024,7 @@
           "title": "כניסה ראשונה עם מסד נתונים איטי: הדף מופיע, ורק השדות של המספרים מנצנצים עד שהם מגיעים",
           "status": "pass",
           "category": "perf",
-          "durationMs": 3389,
+          "durationMs": 3325,
           "checks": [
             {
               "what": "the page was shown before its numbers, with the numbers shimmering",
@@ -2516,7 +3051,7 @@
           "title": "כרטיסי \"בקרוב\" בבית העובד/ת: שני כרטיסים מעוגלים בלי מלבן כהה מאחוריהם, בכל המראות",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 7043,
+          "durationMs": 5700,
           "checks": [
             {
               "what": "neon: the coming-soon group is on the page",
@@ -2549,7 +3084,7 @@
           "title": "בדיקת \"מי מחובר\" פעם אחת לבקשה: הפריסה והדף חולקים אותה (בלי סבב נוסף מול Supabase)",
           "status": "pass",
           "category": "perf",
-          "durationMs": 145,
+          "durationMs": 84,
           "checks": [
             {
               "what": "/staff as dana",
@@ -2582,7 +3117,7 @@
           "title": "החלפת סניף בשורה העליונה: הנתונים, הרקע והעוגייה מתעדכנים",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 2716,
+          "durationMs": 1929,
           "checks": [
             {
               "what": "backdrop",
@@ -2603,12 +3138,12 @@
           "title": "הודעה לצוות מהמסך: בוחרים יום ועובד/ת, שולחים, מקבלים אישור ירוק",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 2084,
+          "durationMs": 1438,
           "checks": [
             {
               "what": "טקסט",
               "expected": "תואם /רק ל־דנה/",
-              "actual": "יישלח רק ל־דנה, משמרת מחר 8/11, 07:00–14:00",
+              "actual": "יישלח רק ל־דנה, משמרת מחר 2/1, 07:00–14:00",
               "ok": true
             },
             {
@@ -2636,7 +3171,7 @@
           "title": "שגיאה בשרת או בלי אינטרנט: הודעה אדומה, והטקסט נשאר כדי לנסות שוב",
           "status": "pass",
           "category": "survival",
-          "durationMs": 3217,
+          "durationMs": 2459,
           "checks": [
             {
               "what": "text kept",
@@ -2657,12 +3192,12 @@
           "title": "החיפוש: משלים, מציע ופותח; השימוש נשמר להיסטוריה של האדם",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 2396,
+          "durationMs": 1728,
           "checks": [
             {
               "what": "טקסט",
               "expected": "תואם /מומלץ לך עכשיו/",
-              "actual": "מומלץ לך עכשיו\nצ׳קליסטים ודיווחים\nמעקב משמרות ודיווחים. הטפסים עצמם בניהול הסניף\nמתאים עכשיו\nסידור עבודה\nאילוצים, שיבוצים ואישור החלפות\n2 בקשות\nחוסרים ופערים\nמה חסר, מה לא עובד ומה לא הוגש בסניף\nזמינ…",
+              "actual": "מומלץ לך עכשיו\nסידור עבודה\nאילוצים, שיבוצים ואישור החלפות\n2 בקשות\nחוסרים בסניפים\nמה העובדים דיווחו שנגמר, בכל הסניפים\nדיווח על חוסרים\nמה נגמר או עומד להיגמר בסניף\nחוסרים ופערים\nמה חסר, מה לא עובד ומה…",
               "ok": true
             },
             {
@@ -2684,7 +3219,7 @@
           "title": "בית העובד/ת: בלי הודעה לצוות, בלי החלפת סניף, החיפוש לא מציע כלי בעלים",
           "status": "pass",
           "category": "security",
-          "durationMs": 1966,
+          "durationMs": 1445,
           "checks": [
             {
               "what": "ערך",
@@ -2717,7 +3252,7 @@
           "title": "מנהל/ת סניף: הודעה לצוות לסניף שלו/ה בלבד",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 1630,
+          "durationMs": 1104,
           "checks": [
             {
               "what": "team message for the manager",
@@ -2738,7 +3273,7 @@
           "title": "לוח המפתח: מתג התצוגות, כרטיס ה־QA, ועמוד הסקירה נפתח",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 3983,
+          "durationMs": 3201,
           "checks": [
             {
               "what": "QA card",
@@ -2771,7 +3306,7 @@
           "title": "\"מי במשמרת עכשיו\": כרטיס זכוכית, מתג הקודמת/עכשיו/הבאה, הקרוסלה ממשיכה לעבוד",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 3017,
+          "durationMs": 2661,
           "checks": [
             {
               "what": "ערך",
@@ -2802,30 +3337,26 @@
         {
           "id": "ui.carousel",
           "title": "הקרוסלה של \"מי במשמרת\" עוברת את כל הבדיקה המקורית (check:shift-scroller) על העותק הבנוי",
-          "status": "pass",
+          "status": "fail",
           "category": "regression",
-          "durationMs": 398913,
+          "durationMs": 374208,
+          "detail": "exit 1: nonow: dot follows the slide (touch swipe: dot 2, slide -1) FAIL 844x390 nonow: one swipe moves exactly one slide (got -1) FAIL 844x390 nonow: a whole slide is centred (touch swipe) FAIL 844x390 nonow: dot follows the slide (touch swipe: dot 2, slide -1) check-shift-scroller: 1769 passed, 15 failed ",
           "checks": [
             {
-              "what": "exit 0: check-shift-scroller: 1784 passed, 0 failed\n",
+              "what": "exit 1: nonow: dot follows the slide (touch swipe: dot 2, slide -1)\nFAIL 844x390 nonow: one swipe moves exactly one slide (got -1)\nFAIL 844x390 nonow: a whole …",
               "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            },
-            {
-              "what": "too few checks ran: 1784 passed, 0 failed",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
+              "actual": "לא",
+              "ok": false
             }
-          ]
+          ],
+          "retest": "npm run qa -- --suite dashboard --clock 2027-01-01T10:10:16.549Z --tests ui.carousel --only ui --reuse-build --calendar off"
         },
         {
           "id": "ui.dock",
           "title": "הסרגל התחתון: הבחירה מיושרת לכרטיסייה בכל רוחב, ולחיצה עוברת לעמוד",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 5356,
+          "durationMs": 3669,
           "checks": [
             {
               "what": "360px thumb off by 0px",
@@ -2858,7 +3389,7 @@
           "title": "קריאוּת: כל טקסט עומד ביחס ניגודיות AA מול מה שמאחוריו, בכל חמשת המראות",
           "status": "pass",
           "category": "a11y",
-          "durationMs": 26921,
+          "durationMs": 22312,
           "checks": [
             {
               "what": "0 below AA:",
@@ -2873,7 +3404,7 @@
           "title": "בלי גלילה לצדדים ובלי שגיאות בטלפון קטן, טאבלט ומחשב",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 14360,
+          "durationMs": 10456,
           "checks": [
             {
               "what": "owner /owner/dashboard @360: 0 px sideways; ",
@@ -2906,12 +3437,180 @@
           "title": "גלילה חלקה בלוח הבעלים (מעבד מואט פי 4)",
           "status": "pass",
           "category": "perf",
-          "durationMs": 3386,
+          "durationMs": 2816,
           "checks": [
             {
-              "what": "worst frame 67 ms",
+              "what": "worst frame 33 ms",
               "expected": "כן",
               "actual": "כן",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "ui.shortage-report",
+          "title": "דיווח בשלוש פעולות: \"ח\" מציע חלב, Enter מוסיף, שליחה; והסל, ההערה והרמה עובדים",
+          "status": "pass",
+          "category": "e2e",
+          "durationMs": 1757,
+          "checks": [
+            {
+              "what": "ערך",
+              "expected": "200",
+              "actual": "200",
+              "ok": true
+            },
+            {
+              "what": "first suggestion for ח",
+              "expected": "תואם /^חלב\\n/",
+              "actual": "חלב\nחלב רגיל",
+              "ok": true
+            },
+            {
+              "what": "ready for the next item",
+              "expected": "",
+              "actual": "",
+              "ok": true
+            },
+            {
+              "what": "טקסט",
+              "expected": "תואם /3 פריטים/",
+              "actual": "3 פריטים · עריכה\nחלב, כוסות חד״פ גדולות, ברגים למדף\nשליחה לגבעת חביבה",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "ui.three-branches",
+          "title": "שלושה סניפים: השורה העליונה נשארת בתוך המסך, והחלפת סניף נפתחת כתפריט ועובדת",
+          "status": "pass",
+          "category": "e2e",
+          "durationMs": 3166,
+          "checks": [
+            {
+              "what": "360px: parts of the top bar overlap",
+              "expected": "כן",
+              "actual": "כן",
+              "ok": true
+            },
+            {
+              "what": "360px: parts of the top bar overlap",
+              "expected": "כן",
+              "actual": "כן",
+              "ok": true
+            },
+            {
+              "what": "360px: parts of the top bar overlap",
+              "expected": "כן",
+              "actual": "כן",
+              "ok": true
+            },
+            {
+              "what": "horizontal overflow",
+              "expected": "כן",
+              "actual": "כן",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "ui.shortage-track",
+          "title": "הבעלים: כל הסניפים במסך אחד, הוזמן והגיע בלחיצה, וההיסטוריה נטענת",
+          "status": "pass",
+          "category": "e2e",
+          "durationMs": 1323,
+          "checks": [
+            {
+              "what": "טקסט",
+              "expected": "תואם /חלב/",
+              "actual": "חוסרים בסניפים\n\nמה שהעובדים דיווחו שנגמר או עומד להיגמר\n\nהיסטוריה\nמה חסר עכשיו\nכל הסניפים · 1\nגבעת חביבה · 1\nמאור\nמה חסר הכי הרבה בחודש האחרון\nחלב\nפעם אחת\nכוסות חד״פ גדולות\nפעם אחת\nמה הגיע\nחלב\nהגיע\n\n…",
+              "ok": true
+            },
+            {
+              "what": "page errors:",
+              "expected": "[]",
+              "actual": "[]",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "ui.new-screens",
+          "title": "המסכים החדשים: נפתחים לכל תפקיד, קריאים (AA) בחמשת המראות, בלי גלילה לצדדים ב־360 פיקסלים",
+          "status": "pass",
+          "category": "a11y",
+          "durationMs": 51817,
+          "checks": [
+            {
+              "what": "0 problems:",
+              "expected": "[]",
+              "actual": "[]",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "ui.quiet-app",
+          "title": "כשהסידור והצ׳קליסטים כבויים: בית העובד/ת פשוט, הסרגל בלי לשוניות שלהם, והבעלים מכבה ומפעיל מהמסך",
+          "status": "pass",
+          "category": "e2e",
+          "durationMs": 4502,
+          "checks": [
+            {
+              "what": "טקסט",
+              "expected": "תואם /דיווח על חוסרים/",
+              "actual": "Sarcafe צוות\n3\nשלום, דנה\n\nיום שישי, 1 בינואר\n\nדיווח על חוסרים\nנגמר משהו בסניף? מחפשים, לוחצים ושולחים\n1 פתוחים\nההתראות חסומות במכשיר\nאפשר להפעיל אותן בהגדרות הטלפון או הדפדפן, תחת התראות של Sarcafe, …",
+              "ok": true
+            },
+            {
+              "what": "a part that is off is on the screen",
+              "expected": "לא מכיל /צ׳קליסט|סידור עבודה|משמרות/",
+              "actual": "לא נמצא",
+              "ok": true
+            },
+            {
+              "what": "dock: פרופיל,פנייה,סדנה,חוסרים,בית",
+              "expected": "5",
+              "actual": "5",
+              "ok": true
+            },
+            {
+              "what": "page errors:",
+              "expected": "[]",
+              "actual": "[]",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "ui.native-app",
+          "title": "בתוך אפליקציית iOS/Android שלנו: כניסה בקוד בלי כפתור Google, בלי הצעות התקנה, ושער ההתראות של הדפדפן לא חוסם",
+          "status": "pass",
+          "category": "e2e",
+          "durationMs": 5601,
+          "checks": [
+            {
+              "what": "Google button, native=true",
+              "expected": "0",
+              "actual": "0",
+              "ok": true
+            },
+            {
+              "what": "code panel, native=true",
+              "expected": "true",
+              "actual": "true",
+              "ok": true
+            },
+            {
+              "what": "טקסט",
+              "expected": "תואם /הגדרות/",
+              "actual": "Sarcafe צוות\n3\nהגדרות\nמראה האפליקציה\nזכוכית · לחצו לשינוי\nהפרופיל שלי\nפרטי חשבון, קוד כניסה ותלושים\nפרטיות\nאיזה מידע נשמר ולמה\nהתנתקות מהמכשיר הזה\nעוד\nפרופיל\nצ׳קליסט\nמשמרות\nבית\nעוד\nפרופיל\nצ׳קליסט\nמשמ…",
+              "ok": true
+            },
+            {
+              "what": "an install hint inside the app",
+              "expected": "לא מכיל /הוספה למסך הבית|התקנת אפליקציה/",
+              "actual": "לא נמצא",
               "ok": true
             }
           ]
@@ -2922,7 +3621,7 @@
       "id": "survival",
       "title": "שרידות והתאוששות: מסד הנתונים נופל, מחזיר שגיאות או איטי, וחוזר",
       "status": "pass",
-      "durationMs": 36222,
+      "durationMs": 35903,
       "tests": [
         {
           "id": "survival.reset",
@@ -2936,7 +3635,7 @@
           "title": "שגיאה פנימית במסד הנתונים: תשובה מסודרת בלי פרטים פנימיים",
           "status": "pass",
           "category": "survival",
-          "durationMs": 43,
+          "durationMs": 17,
           "checks": [
             {
               "what": "/api/owner/team-message?branch=givat-haviva leaks",
@@ -2969,7 +3668,7 @@
           "title": "מסד הנתונים לא עונה: ה־API מחזיר שגיאה מסודרת והעמודים לא קורסים עם פרטים",
           "status": "pass",
           "category": "survival",
-          "durationMs": 92,
+          "durationMs": 56,
           "checks": [
             {
               "what": "/api/owner/team-message?branch=givat-haviva → 503 while the database is down (must be 5xx, not 4xx)",
@@ -3002,7 +3701,7 @@
           "title": "אחרי שמסד הנתונים חוזר: הכול עובד שוב בלי הפעלה מחדש",
           "status": "pass",
           "category": "recovery",
-          "durationMs": 193,
+          "durationMs": 106,
           "checks": [
             {
               "what": "/api/owner/team-message?branch=givat-haviva",
@@ -3035,7 +3734,7 @@
           "title": "הודעה שנשלחה בזמן תקלה: נכשלת בלי לשלוח חלקית, ואותה בקשה מצליחה פעם אחת אחרי ההתאוששות",
           "status": "pass",
           "category": "recovery",
-          "durationMs": 57,
+          "durationMs": 40,
           "checks": [
             {
               "what": "during outage → 503",
@@ -3068,7 +3767,7 @@
           "title": "מסד נתונים איטי (3 שניות): מסך ההודעה עדיין נטען",
           "status": "pass",
           "category": "survival",
-          "durationMs": 3022,
+          "durationMs": 3013,
           "checks": [
             {
               "what": "תשובת השרת",
@@ -3089,7 +3788,7 @@
           "title": "כשההתראות לא נטענות: הפעמון אומר זאת באדום, ואפשר לנסות שוב",
           "status": "pass",
           "category": "survival",
-          "durationMs": 32813,
+          "durationMs": 32667,
           "checks": [
             {
               "what": "red error item",
@@ -3106,50 +3805,122 @@
           ]
         }
       ]
+    },
+    {
+      "id": "calendar",
+      "title": "תאריכים: שישי, שבת וחצות מוצאי שבת",
+      "status": "pass",
+      "durationMs": 284566,
+      "tests": [
+        {
+          "id": "calendar.fri",
+          "title": "כאילו עכשיו יום שישי 08/01/2027 10:00 (שישי: בעוד יומיים כבר השבוע הבא): 59/59",
+          "status": "pass",
+          "category": "regression",
+          "durationMs": 94199,
+          "checks": [
+            {
+              "what": "השעון זז: הנתונים, השרת והדפדפן על אותו רגע",
+              "expected": "עוברת",
+              "actual": "עברה",
+              "ok": true
+            },
+            {
+              "what": "מתחילים ממצב נקי של מסד הנתונים המדומה",
+              "expected": "עוברת",
+              "actual": "עברה",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "calendar.sat",
+          "title": "כאילו עכשיו יום שבת 02/01/2027 10:00 (שבת: מחר כבר השבוע הבא): 59/59",
+          "status": "pass",
+          "category": "regression",
+          "durationMs": 94281,
+          "checks": [
+            {
+              "what": "השעון זז: הנתונים, השרת והדפדפן על אותו רגע",
+              "expected": "עוברת",
+              "actual": "עברה",
+              "ok": true
+            },
+            {
+              "what": "מתחילים ממצב נקי של מסד הנתונים המדומה",
+              "expected": "עוברת",
+              "actual": "עברה",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "calendar.sun-0030",
+          "title": "כאילו עכשיו יום ראשון 03/01/2027 00:30 (חצות של מוצאי שבת: השבוע מתחלף כשב־UTC עדיין שבת): 59/59",
+          "status": "pass",
+          "category": "regression",
+          "durationMs": 93687,
+          "checks": [
+            {
+              "what": "השעון זז: הנתונים, השרת והדפדפן על אותו רגע",
+              "expected": "עוברת",
+              "actual": "עברה",
+              "ok": true
+            },
+            {
+              "what": "מתחילים ממצב נקי של מסד הנתונים המדומה",
+              "expected": "עוברת",
+              "actual": "עברה",
+              "ok": true
+            }
+          ]
+        }
+      ]
     }
   ],
   "metrics": {
     "audit": {
       "critical": 0,
-      "high": 2,
+      "high": 0,
       "moderate": 1,
       "low": 0
     },
     "perf": {
-      "scrollWorstMs": 67,
+      "scrollWorstMs": 33,
       "scrollP95Ms": 17,
-      "scrollFrames": 84
+      "scrollFrames": 93
     },
-    "contrastLowest": 4.51
+    "contrastLowest": 4.67
   },
   "review": {
-    "headline": "הכול ירוק. מוכן לשחרור.",
-    "verdict": "120 מתוך 120 בדיקות עברו ב־20 דקות ו־3 שניות. אבטחה 29/29 · שרידות 6/6 · התאוששות 5/5 · מקצה לקצה 31/31 · נגישות וקריאות 1/1.",
+    "headline": "בדיקה אחת נכשלה. לא לשחרר לפני תיקון.",
+    "verdict": "147 מתוך 148 בדיקות עברו ב־23 דקות ו־45 שניות. אבטחה 35/35 · שרידות 6/6 · התאוששות 5/5 · מקצה לקצה 42/42 · נגישות וקריאות 2/2.",
     "highlights": [
       "כל בדיקות הבדיקה סטטית עברו (3)",
-      "כל בדיקות הלוגיקה עברו (18)",
-      "כל בדיקות המסד נתונים עברו (6)",
-      "כל בדיקות האבטחה עברו (29)",
-      "כל בדיקות המקצה לקצה עברו (31)",
+      "כל בדיקות הלוגיקה עברו (19)",
+      "כל בדיקות המסד נתונים עברו (7)",
+      "כל בדיקות האבטחה עברו (35)",
+      "כל בדיקות המקצה לקצה עברו (42)",
       "כל בדיקות השרידות עברו (6)",
       "כל בדיקות ההתאוששות עברו (5)",
-      "כל בדיקות הנגישות וקריאות עברו (1)",
+      "כל בדיקות הנגישות וקריאות עברו (2)",
       "כל בדיקות הביצועים עברו (6)",
-      "אין חולשות חדשות בספריות (רק הידועות שאושרו)",
-      "הטקסט קריא בכל המראות: הניגודיות הנמוכה ביותר 4.51:1 (הסף 4.5)",
-      "גלילה חלקה: הפריים האיטי ביותר 67 מ״ש בהאטה פי 4"
+      "אין חולשות קריטיות או גבוהות בספריות שרצות בייצור",
+      "הטקסט קריא בכל המראות: הניגודיות הנמוכה ביותר 4.67:1 (הסף 4.5)",
+      "גלילה חלקה: הפריים האיטי ביותר 33 מ״ש בהאטה פי 4"
     ],
     "risks": [
-      "2 חולשות ידועות בספריות (PostCSS בתוך Next 15, zod 3) נבדקו ואושרו עד השדרוג; כל חולשה חדשה תכשיל את הבדיקה",
-      "1 בדיקות דולגו בסביבה הזו (למשל check:a11y-scope)"
+      "הקרוסלה של \"מי במשמרת\" עוברת את כל הבדיקה המקורית (check:shift-scroller) על העותק הבנוי: exit 1: nonow: dot follows the slide (touch swipe: dot 2, slide -1) FAIL 844x390 nonow: one swipe moves exactly one slide (got -1) FAIL 844x390 nonow: a whole s"
     ],
     "changes": {
-      "newlyFailing": [],
+      "newlyFailing": [
+        "הקרוסלה של \"מי במשמרת\" עוברת את כל הבדיקה המקורית (check:shift-scroller) על העותק הבנוי"
+      ],
       "fixed": [],
-      "newTests": 0
+      "newTests": 27
     },
     "next": [
-      "לתכנן את השדרוג ל־Next 16 ול־zod 4, שסוגר את החולשות הידועות"
+      "לפתוח את הבדיקה שנכשלה בשלבים למטה, לתקן ולהריץ שוב npm run qa"
     ]
   }
 }

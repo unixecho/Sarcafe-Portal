@@ -9,6 +9,8 @@ import ToolFinder from '@/components/glass/tools/ToolFinder'
 import { ToolGroups } from '@/components/glass/tools/ToolLists'
 import { ToolsProvider } from '@/components/glass/tools/ToolsProvider'
 import { HOME_TOOL_GROUPS, toolRolesFor } from '@/lib/tools'
+import { getStaffFeatures } from '@/lib/features/server'
+import type { StaffFeatures } from '@/lib/features/rules'
 import { loadQaPage } from '@/lib/qa/server'
 import { passRate } from '@/lib/qa/report'
 import { wallClockNow } from '@/lib/shifts/time'
@@ -67,7 +69,7 @@ export default async function StaffDevPage({ searchParams }: { searchParams: Pro
   const problems = health.filter((row) => row.state === 'bad' || row.state === 'warn').length
   const panels: Parameters<typeof LensTabs>[0]['panels'] = {
     employee: <EmployeeDashboardView me={me} />,
-    dev: DevPanel({ health, qa: await loadQaPage().catch(() => null), staffId: me.id, canManage }),
+    dev: DevPanel({ features: await getStaffFeatures(), health, qa: await loadQaPage().catch(() => null), staffId: me.id, canManage }),
     alerts: <DevNotificationCenter initial={centre} health={{ problems }} />,
     ...(canManage ? { manager: <OwnerDashboardView me={{ id: me.id, role: me.role ?? null, badge: me.badge ?? null, branch_id: me.branch_id ?? null, email: me.email, first_name: me.first_name }} /> } : {}),
   }
@@ -84,7 +86,7 @@ export default async function StaffDevPage({ searchParams }: { searchParams: Pro
   )
 }
 
-function DevPanel({ health, qa, staffId, canManage }: { health: HealthRow[]; qa: Awaited<ReturnType<typeof loadQaPage>> | null; staffId: string; canManage: boolean }) {
+function DevPanel({ features, health, qa, staffId, canManage }: { features: StaffFeatures; health: HealthRow[]; qa: Awaited<ReturnType<typeof loadQaPage>> | null; staffId: string; canManage: boolean }) {
   const report = qa?.latest
   const qaTone = report ? (report.status === 'pass' ? 'ok' : report.status === 'fail' ? 'bad' : '') : ''
   const hour = Number(wallClockNow('Asia/Jerusalem').time.slice(0, 2))
@@ -96,7 +98,7 @@ function DevPanel({ health, qa, staffId, canManage }: { health: HealthRow[]; qa:
     ] },
   ]
   return (
-    <ToolsProvider staffId={staffId} roles={toolRolesFor({ op: canManage, manager: canManage, developer: true })} hour={hour} home="/staff/dev">
+    <ToolsProvider staffId={staffId} roles={toolRolesFor({ op: canManage, manager: canManage, developer: true })} hour={hour} home="/staff/dev" features={features}>
       {/* The morning QA review (docs/QA_BLUEPRINT.md): the newest automatic run, one tap to the full review. */}
       <Link href="/staff/dev/qa" className={`gl-surf gl-row-card${qaTone ? ` gl-surf--${qaTone}` : ''}`}>
         <span className={`gl-ico${qaTone ? ` gl-ico--${qaTone}` : ''}`} aria-hidden="true"><ClipboardCheck size={22} /></span>

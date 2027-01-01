@@ -11,7 +11,7 @@ import DashboardSwitch from '@/components/glass/DashboardSwitch'
 import ToolFinder from '@/components/glass/tools/ToolFinder'
 import { ToolShortcuts } from '@/components/glass/tools/ToolLists'
 import DashboardSections, { type DashboardCategory } from '@/components/app/DashboardSections'
-import { Accessibility, CalendarClock, ClipboardCheck, ClipboardList, History, Link2, MessageCircle, MonitorSmartphone, Receipt, ShoppingBag, Sparkles, Star, Tablet, UserPlus, Users } from 'lucide-react'
+import { Accessibility, CalendarClock, ClipboardCheck, ClipboardList, History, Link2, ListPlus, MessageCircle, MessagesSquare, MonitorSmartphone, PackageOpen, Receipt, ShoppingBag, Sparkles, Star, Tablet, ToggleRight, UserPlus, Users } from 'lucide-react'
 import { ToolsProvider } from '@/components/glass/tools/ToolsProvider'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { readDashboardStats } from '@/lib/owner/dashboard-stats'
@@ -22,6 +22,9 @@ import { BRANCH_COOKIE, resolveCurrentBranchSlug } from '@/lib/branches/current'
 import { isDeveloper } from '@/lib/checklists/developer'
 import { loadShortageReport } from '@/lib/checklists/issues-server'
 import { shortageCount } from '@/lib/checklists/gaps'
+import { getStaffFeatures } from '@/lib/features/server'
+import type { StaffFeatures } from '@/lib/features/rules'
+import { readStockCount } from '@/lib/stock/server'
 import { wallClockNow } from '@/lib/shifts/time'
 import { toolRolesFor } from '@/lib/tools'
 
@@ -37,19 +40,23 @@ export default async function OwnerDashboardView({ me }: { me: OwnerMe }) {
   const service = createServiceRoleClient()
   // Coffee trucks only: an event's register is a subsystem of its truck (branch manager > קופה ואירועים), not a branch of the business.
   // In parallel (they do not depend on each other); branches and the look are cached per request (the shell and the layout asked too).
-  const [branches, cookieStore, look] = await Promise.all([getBranches(), cookies(), loadStaffTheme(me.id)])
+  const [branches, cookieStore, look, features] = await Promise.all([getBranches(), cookies(), loadStaffTheme(me.id), getStaffFeatures()])
   const currentSlug = resolveCurrentBranchSlug(branches, cookieStore.get(BRANCH_COOKIE)?.value)
   const defaultBranch = branches.find((branch) => branch.slug === currentSlug) ?? branches[0] ?? null
   const developer = isDeveloper(me)
 
-  // The owner's tool lists, unchanged (the order of attention the owner set).
+  // The owner's tool lists (the order of attention the owner set). A part that is switched off is not listed: it waits in "מה העובדים רואים".
   const categories: DashboardCategory[] = [
     { title: 'הצוות והמשמרות', entries: [
       { href: '/owner/staff', icon: Users, label: 'העובדים שלי', description: 'קליטה, קישורי הצטרפות, היסטוריה ותלושי שכר' },
-      { href: '/owner/schedule', icon: CalendarClock, label: 'סידור עבודה', description: 'אילוצים, שיבוצים ואישור החלפות' },
-      { href: '/owner/checklists', icon: ClipboardCheck, label: 'צ׳קליסטים', description: 'מעקב משמרות ודיווחים. הטפסים עצמם בניהול הסניף' },
+      { href: '/owner/staff-feedback', icon: MessagesSquare, label: 'פניות מהצוות', description: 'בקשות, משובים ותקלות שהעובדים שלחו' },
+      ...(features.schedule ? [{ href: '/owner/schedule', icon: CalendarClock, label: 'סידור עבודה', description: 'אילוצים, שיבוצים ואישור החלפות' }] : []),
+      ...(features.checklists ? [{ href: '/owner/checklists', icon: ClipboardCheck, label: 'צ׳קליסטים', description: 'מעקב משמרות ודיווחים. הטפסים עצמם בניהול הסניף' }] : []),
+      { href: '/owner/app', icon: ToggleRight, label: 'מה העובדים רואים', description: 'הפעלה וכיבוי של סידור העבודה והצ׳קליסטים' },
     ] },
     { title: 'שירות והזמנות', entries: [
+      { href: '/owner/shortages', icon: PackageOpen, label: 'חוסרים בסניפים', description: 'מה נגמר, מה הוזמן ומה הגיע' },
+      { href: '/owner/shortages/catalog', icon: ListPlus, label: 'רשימת הפריטים לדיווח', description: 'הוספה, שינוי והסרה של פריטים וקטגוריות' },
       { href: '/staff/pos', icon: ShoppingBag, label: 'הזמנות מהירות', description: 'קבלת הזמנות ומעקב בזמן אמת' },
       { href: '/owner/pos', icon: Receipt, label: 'ניהול קופת אירועים', description: 'עמדות, הזמנות ופעילות באירוע' },
       { href: '/owner/tablet', icon: Tablet, label: 'זמינות פריטים', description: 'עדכון המלאי במהלך השירות' },
@@ -75,7 +82,7 @@ export default async function OwnerDashboardView({ me }: { me: OwnerMe }) {
     // The page appears at once; only the live numbers wait for the database, each behind its own shimmering field (owner,
     // 2026-11-05: "only skeleton load the fields… everything else should load gradually"). The shortcut pills fill in when the
     // numbers arrive (DashboardLive hands them over).
-    <ToolsProvider staffId={me.id} roles={roles} hour={hour} badges={{}} home="/owner/dashboard">
+    <ToolsProvider staffId={me.id} roles={roles} hour={hour} badges={{}} home="/owner/dashboard" features={features}>
       {/* the two dashboards, one tap apart (owner, 2026-11-05): this one and the kiosk's */}
       <DashboardSwitch current="business" home={developer ? '/staff/dev?view=manager' : '/owner/dashboard'} />
       <section className="gl-welcome">
@@ -84,8 +91,8 @@ export default async function OwnerDashboardView({ me }: { me: OwnerMe }) {
       </section>
       <ToolShortcuts />
       {defaultBranch && (
-        <Suspense fallback={<DashboardLiveSkeleton branch={defaultBranch.slug} />}>
-          <LiveNumbers service={service} branches={branches} branch={defaultBranch} />
+        <Suspense fallback={<DashboardLiveSkeleton branch={defaultBranch.slug} features={features} />}>
+          <LiveNumbers service={service} branches={branches} branch={defaultBranch} features={features} />
         </Suspense>
       )}
       {messageable.length > 0 && <TeamMessage branches={messageable} />}
@@ -103,13 +110,14 @@ export default async function OwnerDashboardView({ me }: { me: OwnerMe }) {
 
 // The live numbers of one branch, read on the server and handed to DashboardLive (which re-reads them itself when it is shown from
 // the router's cache, and every 30 s). Streams in after the rest of the page.
-async function LiveNumbers({ service, branches, branch }: { service: ReturnType<typeof createServiceRoleClient>; branches: Awaited<ReturnType<typeof getBranches>>; branch: Awaited<ReturnType<typeof getBranches>>[number] }) {
-  const [stats, signals, shortages, requests] = await Promise.all([
+async function LiveNumbers({ service, branches, branch, features }: { features: StaffFeatures; service: ReturnType<typeof createServiceRoleClient>; branches: Awaited<ReturnType<typeof getBranches>>; branch: Awaited<ReturnType<typeof getBranches>>[number] }) {
+  const [stats, signals, shortages, requests, stock] = await Promise.all([
     readDashboardStats(branch.id),
     readDashboardSignals(branch.id),
     // Everything the checklists say needs attention right now: broken or missing things (one per check) plus checklists nobody sent.
-    loadShortageReport(service, branch.id).then((report) => shortageCount(report)).catch(() => null),
-    countPendingDecisions(service, branch.id).catch(() => null),
+    features.checklists ? loadShortageReport(service, branch.id).then((report) => shortageCount(report)).catch(() => null) : null,
+    features.schedule ? countPendingDecisions(service, branch.id).catch(() => null) : null,
+    readStockCount(service, branch.id).catch(() => null),
   ])
-  return <DashboardLive branches={branches} initialBranch={branch.slug} initial={{ stats, signals: [...signals], shortages, requests }} renderedAt={Date.now()} />
+  return <DashboardLive branches={branches} initialBranch={branch.slug} features={features} initial={{ stats, signals: [...signals], shortages, requests, stock }} renderedAt={Date.now()} />
 }

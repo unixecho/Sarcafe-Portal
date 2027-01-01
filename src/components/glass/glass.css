@@ -9,7 +9,8 @@
       a switch (html.is-switching) the refraction is swapped for plain blur; glisse only re-fits on size changes, so this is cheap.
    ========================================================================================================================== */
 
-.native-app {
+/* `.gl-sheet`: a sheet is drawn under <body>, outside .native-app; with this class its glass controls keep the same colours */
+.native-app, .gl-sheet {
   --gl-ok: #4ade80;
   --gl-ok-text: var(--gl-ok); /* green WORDS; --gl-ok stays the fill (pills, dots) */
   --gl-bad: #ff6b6b;
@@ -52,7 +53,7 @@
 }
 /* latte's rose accent: a darker ink on it, so the small bold pill text ("2 בקשות") keeps a margin above AA on real pixels (4.49:1
    measured with the look's own #3a1620) */
-.native-app[data-staff-theme='latte'] { --gl-ink: #2a0f17; }
+.native-app[data-staff-theme='latte'], [data-staff-theme='latte'] .gl-sheet { --gl-ink: #2a0f17; }
 /* The two light looks */
 .native-app:is([data-staff-theme='crema'], [data-staff-theme='latte']) {
   --lg-muted: color-mix(in srgb, var(--text) 86%, transparent); /* light glass needs stronger secondary text (QA ui.readable) */
@@ -110,6 +111,10 @@
 .gl-top__logo img { width: 100%; height: 100%; object-fit: contain; }
 .gl-top__title { flex: 1; min-width: 0; font-size: 1rem; font-weight: 700; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gl-top__branch { flex: 1; min-width: 0; display: flex; }
+/* three branches or more do not fit as a switch on a phone: the name, and the same menu as the account's */
+.gl-top__branch--menu { align-items: center; gap: 4px; }
+.gl-top__branch--menu .lg-menu-card { width: 220px; }
+.gl-top__pick { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; color: var(--text); font: inherit; font-size: 1rem; font-weight: 700; letter-spacing: -0.02em; text-align: start; cursor: pointer; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gl-top__bell { position: relative; display: inline-flex; flex: none; }
 .gl-top__dot { position: absolute; z-index: 2; inset-block-start: -3px; inset-inline-end: -3px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
   background: var(--neon); color: var(--gl-ink); font-size: 11px; font-weight: 800; display: grid; place-items: center; pointer-events: none; transition: opacity 0.12s; }

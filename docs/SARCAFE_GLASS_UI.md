@@ -104,6 +104,9 @@ fails if an owner-only page is offered to anyone else, or if an id is repeated.
 - **`hidden`:** a `display:grid` rule overrides the `hidden` attribute; add `[hidden] { display: none !important }` for that class.
 - **Looks:** glass.css maps glisse's `--lg-*` tokens from each look's own tokens (`--bg`, `--bg-elev`, `--text`, `--neon`); the two light looks
   (crema, latte) get glisse's light values. Do not hard-code dark colours in a glass screen.
+- **A sheet lives under `<body>`**, outside `.native-app`: give `SheetShell` `className="gl-sheet"` or its `Seg` and buttons lose their colours (2027-01-01: a white switch).
+- **A menu at the right edge needs `align="end"`**: glisse aligns physically, and `start` opened the branch menu off the screen. QA: `ui.three-branches`.
+- **Words straight on the moving background fail AA**: put them on `.gl-surf` or a `.gl-note` inside `.stk`. Three branches or more become a menu in the top bar; two stay a switch.
 
 ## Not glass yet (next steps, in order)
 The inner owner pages (schedule, staff, checklists, menu editor…) still use the original header (`OwnerHeader` with the menu). Move them one

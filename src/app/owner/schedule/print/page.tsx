@@ -7,6 +7,7 @@ import { canViewSchedule } from '@/lib/shifts/access'
 import { getBranchBySlug } from '@/lib/branches/server'
 import { todayISO, weekStartOf } from '@/lib/shifts/time'
 import { sessionIsQuick } from '@/lib/pos/server/quick-login'
+import { requireFeaturePage } from '@/lib/features/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,11 +34,12 @@ export default async function SchedulePrintPage({
   const service = createServiceRoleClient()
   const { data: me } = await service
     .from('staff')
-    .select('id, role, badge, branch_id')
+    .select('id, role, badge, branch_id, email')
     .eq('auth_user_id', user.id)
     .eq('active', true)
     .maybeSingle()
   if (!isStaff(me)) redirect('/no-access')
+  await requireFeaturePage(me!, 'schedule')
 
   if (!branchSlug) redirect('/owner/schedule')
   const branch = await getBranchBySlug(branchSlug)

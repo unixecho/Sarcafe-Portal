@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react'
 import { CalendarCheck, ChevronLeft, ChevronRight, FileText, Mail, ShoppingBag, X } from 'lucide-react'
+import { useFeatures } from '@/components/app/FeaturesContext'
 import SheetShell from '@/components/SheetShell'
 import { GoogleG } from '@/components/AuthHandoff'
 import GoogleLinkButton from './GoogleLinkButton'
@@ -18,7 +19,15 @@ const BENEFITS = [
   { icon: FileText, title: 'תלושי שכר', text: 'התלוש שלך, פרטי ולמעלה מהכול — רק אתם רואים אותו.' },
 ]
 
+/** While the schedule is off (lib/features) the card promises what there really is. */
+const BENEFITS_OFF = [
+  { icon: FileText, title: 'תלושי שכר', text: 'התלוש שלך, פרטי: רק אתם רואים אותו.' },
+  { icon: CalendarCheck, title: 'התראות לטלפון', text: 'חוסר שדיווחתם עליו הגיע, והודעות מהמנהלים.' },
+]
+
 export default function GoogleLinkPrompt() {
+  const { features } = useFeatures()
+  const benefits = features.schedule ? BENEFITS : BENEFITS_OFF
   const titleId = useId()
   const [open, setOpen] = useState(false)
   const [step, setStep] = useState(0)
@@ -38,7 +47,7 @@ export default function GoogleLinkPrompt() {
         </span>
         <span className="glp-card__copy">
           <strong>קשרו את חשבון ה־Gmail שלכם</strong>
-          <small>עוד צעד קטן ופותחים סידור עבודה, הזמנות מהירות ותלושים</small>
+          <small>{features.schedule ? 'עוד צעד קטן ופותחים סידור עבודה, הזמנות מהירות ותלושים' : 'עוד צעד קטן ופותחים תלושים והתראות'}</small>
         </span>
         <ChevronLeft size={19} aria-hidden="true" className="app-row__chevron" />
       </button>
@@ -63,14 +72,14 @@ export default function GoogleLinkPrompt() {
                   <i className="glp__spark glp__spark--a" /><i className="glp__spark glp__spark--b" /><i className="glp__spark glp__spark--c" />
                 </div>
                 <h2 id={titleId}>עוד צעד אחד — ופותחים הכול</h2>
-                <p>נכנסתם עם מספר עובד וקוד, וזה מספיק לצ׳קליסטים. כשמקשרים חשבון Gmail, האפליקציה נפתחת במלואה.</p>
+                <p>{features.schedule ? 'נכנסתם עם מספר עובד וקוד, וזה מספיק לצ׳קליסטים.' : 'נכנסתם עם מספר עובד וקוד, וזה מספיק לדיווח על חוסרים.'} כשמקשרים חשבון Gmail, האפליקציה נפתחת במלואה.</p>
               </>
             )}
             {step === 1 && (
               <>
                 <h2 id={titleId}>מה נפתח לכם</h2>
                 <ul className="glp__benefits">
-                  {BENEFITS.map((item, index) => (
+                  {benefits.map((item, index) => (
                     <li key={item.title} style={{ animationDelay: `${index * 110}ms` }}>
                       <span className="glp__benefit-icon"><item.icon size={21} aria-hidden="true" /></span>
                       <span><strong>{item.title}</strong><small>{item.text}</small></span>

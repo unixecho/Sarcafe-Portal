@@ -1,3 +1,5 @@
+import { getStaffFeatures } from '@/lib/features/server'
+import { countNewFeedback } from '@/lib/staff-feedback/server'
 import { readDashboardStats } from '@/lib/owner/dashboard-stats'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 
@@ -60,7 +62,7 @@ export async function readDashboardSignals(branchId: string): Promise<Signal[]> 
     // Requests are only useful if someone sees them: employees asking to join a shift, and swaps both
     // employees already agreed to, both wait on the manager until decided (and the schedule does not
     // change until then). Above feedback — a person is waiting — below the menu/stock rows.
-    const waiting = await readScheduleRequests(branchId)
+    const waiting = (await getStaffFeatures()).schedule ? await readScheduleRequests(branchId) : 0
     if (waiting > 0) {
       signals.push({
         id: 'schedule-requests',
@@ -73,6 +75,23 @@ export async function readDashboardSignals(branchId: string): Promise<Signal[]> 
     }
   } catch {
     // Drops only this signal (e.g. before the scheduling migration is applied).
+  }
+
+  try {
+    // What the team wrote to management (every branch: it is read by the owners and the developer, docs/SARCAFE_SHORTAGES.md).
+    const fromTeam = (await countNewFeedback(createServiceRoleClient())) ?? 0
+    if (fromTeam > 0) {
+      signals.push({
+        id: 'staff-feedback-new',
+        rank: 40,
+        icon: '🙋',
+        title: fromTeam === 1 ? 'פנייה חדשה אחת מהצוות' : `${fromTeam} פניות חדשות מהצוות`,
+        detail: 'בקשה, משוב או תקלה שעובד/ת שלח/ה להנהלה.',
+        href: '/owner/staff-feedback',
+      })
+    }
+  } catch {
+    // Same: a broken read drops only this signal.
   }
 
   try {

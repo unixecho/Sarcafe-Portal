@@ -55,6 +55,7 @@ eq('installed but the browser cannot do push at all: say so', G.gateStep(env({ p
 eq('allowed AND filed for the person: done', G.gateStep(env({ permission: 'granted', subscribed: 'yes' })), 'done')
 eq('allowed but the phone is not filed yet: finish subscribing (no prompt)', G.gateStep(env({ permission: 'granted', subscribed: 'no' })), 'notifications')
 eq('allowed, and the server could not be asked (offline): NOT locked out', G.gateStep(env({ permission: 'granted', subscribed: 'unknown' })), 'done')
+eq('inside our own store app: no browser step stands in the way', [G.gateStep(env({ native: true, standalone: false, inAppBrowser: true, pushSupported: false })), G.detectNativeApp('Mozilla/5.0 (Linux; Android 16; wv) Chrome/140 Mobile Safari/537.36 SarcafeStaffApp/1.0'), G.detectNativeApp('Mozilla/5.0 (Linux; Android 16) Chrome/140 Mobile Safari/537.36')], ['done', true, false])
 eq('a laptop needs no install step', G.gateStep(env({ platform: 'desktop', standalone: false })), 'notifications')
 eq('a laptop that said no is blocked, one that allowed is done', [G.gateStep(env({ platform: 'desktop', standalone: false, permission: 'denied' })), G.gateStep(env({ platform: 'desktop', standalone: false, permission: 'granted', subscribed: 'yes' }))], ['blocked', 'done'])
 eq('an unsupported desktop browser says so (and an in-app test never applies to a desktop)', G.gateStep(env({ platform: 'desktop', standalone: false, pushSupported: false, inAppBrowser: true })), 'unsupported')

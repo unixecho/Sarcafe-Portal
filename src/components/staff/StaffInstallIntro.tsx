@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { Download, Share, Smartphone, X } from 'lucide-react'
+import { isNativeApp } from '@/lib/push/client'
 import SheetShell from '@/components/SheetShell'
 import '@/components/app/app.css'
 
@@ -22,6 +23,7 @@ export default function StaffInstallIntro() {
 
   useEffect(() => {
     const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
+    if (isNativeApp()) { setInstalled(true); return }
     setInstalled(standalone)
     setIos(/iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1))
     let seen = false

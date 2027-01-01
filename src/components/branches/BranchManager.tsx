@@ -100,6 +100,7 @@ export default function BranchManager({ overview, links, initialTab }: { overvie
         )}
         {tab === 'details' && (
           <div className="bm-card">
+            <PublicListing state={state} setState={setState} />
             <p className="sch-sub">הקישורים שמופיעים בדף הסניף ללקוחות: ניווט, אינסטגרם וביקורות.</p>
             <BranchLinksEditor branchId={state.id} initialLinks={links} />
             <Link href="/owner/reviews" className="bm-link press"><Pencil size={17} aria-hidden="true" />עריכת הביקורות שמוצגות בדף<ChevronLeft size={16} aria-hidden="true" /></Link>
@@ -108,6 +109,31 @@ export default function BranchManager({ overview, links, initialTab }: { overvie
         {tab === 'team' && <Team state={state} />}
         {tab === 'pos' && <PosSubsystem state={state} setState={setState} />}
       </div>
+    </div>
+  )
+}
+
+/** Opening the branch to customers: until then it works for the staff and is not on the portal. */
+function PublicListing({ state, setState }: { state: BranchOverview; setState: (next: BranchOverview) => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function flip() {
+    if (busy) return
+    setBusy(true); setError('')
+    const publicListed = !state.publicListed
+    try {
+      const response = await fetch('/api/owner/branches', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ branchId: state.id, publicListed }) })
+      if (!response.ok) throw new Error('listing')
+      setState({ ...state, publicListed })
+    } catch { setError('השינוי לא נשמר. נסו שוב.') } finally { setBusy(false) }
+  }
+  return (
+    <div>
+      <button type="button" role="switch" aria-checked={state.publicListed} disabled={busy} onClick={() => void flip()} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 48, padding: 0, border: 0, background: 'none', color: 'inherit', font: 'inherit', textAlign: 'start', cursor: 'pointer' }}>
+        <span style={{ flex: 1 }}><strong style={{ display: 'block' }}>הסניף מוצג ללקוחות</strong><span className="sch-sub">{state.publicListed ? 'הסניף מופיע באתר וברשימת הסניפים' : 'הסניף פתוח לצוות בלבד. הפעילו כשהתפריט מוכן'}</span></span>
+        <Switch on={state.publicListed} />
+      </button>
+      {error && <p role="alert" className="sch-sub">{error}</p>}
     </div>
   )
 }

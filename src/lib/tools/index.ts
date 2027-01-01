@@ -7,6 +7,8 @@
 //   dev      the developer (badge 'developer')       — the developer's tools
 // An entry is shown when the person has ANY of its roles. Never offer a page the person would be refused at.
 
+import type { FeatureKey, StaffFeatures } from '@/lib/features/rules'
+
 export type ToolRole = 'op' | 'manager' | 'staff' | 'dev'
 export type ToolAction = 'compose' | 'look' | 'push' | 'signout'
 export type ToolEntry = {
@@ -25,6 +27,8 @@ export type ToolEntry = {
   action?: ToolAction
   /** shown in the lists but not open yet ("בקרוב"); never offered by the finder */
   soon?: string
+  /** belongs to a part the owner can switch off (lib/features/rules.ts): not offered while it is off */
+  feature?: FeatureKey
 }
 
 const OP: ToolRole[] = ['op']
@@ -32,19 +36,27 @@ const MGR: ToolRole[] = ['op', 'manager']
 // A person's own shift tools (their shifts, checklists, payslip): employees and general managers (who also have 'staff'), not owners.
 const STAFF: ToolRole[] = ['staff']
 const ALL: ToolRole[] = ['op', 'manager', 'staff']
+// Following the branches' shortages: owner, general manager, developer. The team's messages: owner and developer.
+const STOCK: ToolRole[] = ['op', 'manager', 'dev']
+const INBOX: ToolRole[] = ['op', 'dev']
 const DEV: ToolRole[] = ['dev']
 
 export const TOOLS: ToolEntry[] = [
   // ── הצוות והמשמרות
   { id: 'staff-list', label: 'העובדים שלי', hint: 'קליטה, קישורי הצטרפות, היסטוריה ותלושי שכר', href: '/owner/staff', group: 'הצוות והמשמרות', roles: OP, kind: 'page', base: 6, keywords: ['עובדים', 'צוות', 'קליטה', 'הצטרפות', 'תלוש', 'שכר', 'עובד חדש', 'staff', 'employees', 'payroll'] },
   { id: 'add-staff', label: 'הוספת עובד חדש', hint: 'שליחת קישור הצטרפות לעובד', href: '/owner/staff', group: 'הצוות והמשמרות', roles: OP, kind: 'action', base: 3, keywords: ['קליטה', 'עובד חדש', 'קישור הצטרפות', 'גיוס', 'הזמנה', 'invite'] },
-  { id: 'schedule-manage', label: 'סידור עבודה', hint: 'אילוצים, שיבוצים ואישור החלפות', href: '/owner/schedule', group: 'הצוות והמשמרות', roles: MGR, kind: 'page', base: 10, keywords: ['משמרות', 'שיבוץ', 'אילוצים', 'החלפה', 'לוח', 'סידור', 'שבוע', 'rota', 'schedule', 'shifts'] },
-  { id: 'approve-swap', label: 'אישור בקשות החלפה וחופש', hint: 'בקשות שמחכות להחלטה של מנהל', href: '/owner/schedule?tab=requests', group: 'הצוות והמשמרות', roles: MGR, kind: 'action', base: 5, keywords: ['החלפה', 'לאשר', 'חופש', 'בקשה', 'בקשות', 'אישור', 'swap', 'approve', 'time off'] },
-  { id: 'checklists-track', label: 'צ׳קליסטים ודיווחים', hint: 'מעקב משמרות ודיווחים. הטפסים עצמם בניהול הסניף', href: '/owner/checklists', group: 'הצוות והמשמרות', roles: OP, kind: 'page', base: 7, ctx: 'evening', keywords: ['רשימה', 'פתיחה', 'סגירה', 'מי הגיש', 'דיווח', 'checklist'] },
+  { id: 'schedule-manage', feature: 'schedule', label: 'סידור עבודה', hint: 'אילוצים, שיבוצים ואישור החלפות', href: '/owner/schedule', group: 'הצוות והמשמרות', roles: MGR, kind: 'page', base: 10, keywords: ['משמרות', 'שיבוץ', 'אילוצים', 'החלפה', 'לוח', 'סידור', 'שבוע', 'rota', 'schedule', 'shifts'] },
+  { id: 'approve-swap', feature: 'schedule', label: 'אישור בקשות החלפה וחופש', hint: 'בקשות שמחכות להחלטה של מנהל', href: '/owner/schedule?tab=requests', group: 'הצוות והמשמרות', roles: MGR, kind: 'action', base: 5, keywords: ['החלפה', 'לאשר', 'חופש', 'בקשה', 'בקשות', 'אישור', 'swap', 'approve', 'time off'] },
+  { id: 'checklists-track', feature: 'checklists', label: 'צ׳קליסטים ודיווחים', hint: 'מעקב משמרות ודיווחים. הטפסים עצמם בניהול הסניף', href: '/owner/checklists', group: 'הצוות והמשמרות', roles: OP, kind: 'page', base: 7, ctx: 'evening', keywords: ['רשימה', 'פתיחה', 'סגירה', 'מי הגיש', 'דיווח', 'checklist'] },
   { id: 'compose', label: 'הודעה לצוות או למשמרת', hint: 'התראה לכולם, למשמרת מסוימת או לעובד אחד', href: '/staff#team-message', group: 'הצוות והמשמרות', roles: MGR, kind: 'action', base: 5, action: 'compose', keywords: ['הודעה', 'התראה', 'שלח', 'להודיע', 'משלוח', 'משלוח חלב', 'מגיע משלוח', 'עדכון לצוות', 'תזכורת לצוות', 'ישיבה', 'להגיע מוקדם', 'notify', 'broadcast', 'message'] },
-  { id: 'on-shift', label: 'מי במשמרת עכשיו', hint: 'המשמרת הקודמת, הנוכחית והבאה בכל סניף', href: '/staff/schedule', group: 'הצוות והמשמרות', roles: ALL, kind: 'page', base: 7, keywords: ['מי עובד', 'מי איתי', 'משמרת עכשיו', 'מי פה', 'on shift'] },
+  { id: 'on-shift', feature: 'schedule', label: 'מי במשמרת עכשיו', hint: 'המשמרת הקודמת, הנוכחית והבאה בכל סניף', href: '/staff/schedule', group: 'הצוות והמשמרות', roles: ALL, kind: 'page', base: 7, keywords: ['מי עובד', 'מי איתי', 'משמרת עכשיו', 'מי פה', 'on shift'] },
+  { id: 'staff-feedback', label: 'פניות מהצוות', hint: 'בקשות, משובים ותקלות שהעובדים שלחו', href: '/owner/staff-feedback', group: 'הצוות והמשמרות', roles: INBOX, kind: 'page', base: 7, keywords: ['פנייה', 'בקשה', 'משוב', 'הצעה', 'תלונה', 'עובדים', 'requests', 'feedback'] },
+  { id: 'app-parts', label: 'מה העובדים רואים', hint: 'הפעלה וכיבוי של סידור העבודה והצ׳קליסטים', href: '/owner/app', group: 'הצוות והמשמרות', roles: OP, kind: 'page', base: 4, keywords: ['הפעלה', 'כיבוי', 'להפעיל', 'לכבות', 'סידור עבודה', 'משמרות', 'צ׳קליסט', 'אפליקציה', 'features'] },
   // ── שירות והזמנות
-  { id: 'issues', label: 'חוסרים ופערים', hint: 'מה חסר, מה לא עובד ומה לא הוגש בסניף', href: '/owner/issues', group: 'שירות והזמנות', roles: MGR, kind: 'page', base: 8, ctx: 'morning', keywords: ['חסר', 'תקלה', 'שבור', 'מלאי', 'חוסר', 'לא עובד', 'issues', 'shortage'] },
+  { id: 'shortages', label: 'חוסרים בסניפים', hint: 'מה העובדים דיווחו שנגמר, בכל הסניפים', href: '/owner/shortages', group: 'שירות והזמנות', roles: STOCK, kind: 'page', base: 10, keywords: ['חסר', 'חוסר', 'נגמר', 'אזל', 'מלאי', 'להזמין', 'הזמנה מספק', 'ספק', 'missing', 'shortage', 'stock'] },
+  { id: 'stock-catalog', label: 'רשימת הפריטים לדיווח', hint: 'הוספה, שינוי והסרה של פריטים וקטגוריות', href: '/owner/shortages/catalog', group: 'שירות והזמנות', roles: STOCK, kind: 'page', base: 3, keywords: ['פריטים', 'קטגוריות', 'הוספת פריט', 'רשימת מלאי', 'catalog', 'items'] },
+  { id: 'shortages-report', label: 'דיווח על חוסרים', hint: 'מה נגמר או עומד להיגמר בסניף', href: '/staff/shortages', group: 'שירות והזמנות', roles: ALL, kind: 'page', base: 10, keywords: ['חסר', 'חוסר', 'נגמר', 'אזל', 'אין', 'דווח', 'חלב', 'קפה', 'כוסות', 'missing', 'report'] },
+  { id: 'issues', feature: 'checklists', label: 'חוסרים ופערים', hint: 'מה חסר, מה לא עובד ומה לא הוגש בסניף', href: '/owner/issues', group: 'שירות והזמנות', roles: MGR, kind: 'page', base: 8, ctx: 'morning', keywords: ['חסר', 'תקלה', 'שבור', 'מלאי', 'חוסר', 'לא עובד', 'issues', 'shortage'] },
   { id: 'pos-quick', label: 'הזמנות מהירות', hint: 'קבלת הזמנות ומעקב בזמן אמת', href: '/staff/pos', group: 'שירות והזמנות', roles: MGR, kind: 'page', base: 6, keywords: ['הזמנה', 'קופה', 'לקוח', 'order', 'pos'] },
   { id: 'pos-events', label: 'ניהול קופת אירועים', hint: 'עמדות, הזמנות ופעילות באירוע', href: '/owner/pos', group: 'שירות והזמנות', roles: MGR, kind: 'page', base: 3, keywords: ['אירוע', 'פסטיבל', 'עמדה', 'קופה', 'event'] },
   { id: 'tablet-avail', label: 'זמינות פריטים', hint: 'עדכון המלאי במהלך השירות', href: '/owner/tablet', group: 'שירות והזמנות', roles: MGR, kind: 'page', base: 8, keywords: ['אזל', 'מלאי', 'זמין', 'פריט', 'טאבלט', 'נגמר', 'stock', 'sold out', 'availability'] },
@@ -66,13 +78,15 @@ export const TOOLS: ToolEntry[] = [
   { id: 'a11y', label: 'נגישות', hint: 'הצהרת הנגישות של העסק', href: '/owner/accessibility', group: 'תפריט והעסק', roles: OP, kind: 'page', base: 1, keywords: ['הצהרת נגישות', 'תקנות', 'נגיש', 'accessibility'] },
   { id: 'branches', label: 'ניהול סניפים', hint: 'הגדרות, צ׳קליסטים וצוות לכל סניף', href: '/owner/branches', group: 'תפריט והעסק', roles: OP, kind: 'page', base: 5, keywords: ['סניף', 'הוספת סניף', 'גבעת חביבה', 'מאור', 'עגלה', 'branch'] },
   // ── המשמרת שלי
-  { id: 'my-schedule', label: 'משמרות ובקשות', hint: 'מתי אני עובד, אילוצים והחלפות', href: '/staff/schedule', group: 'המשמרת שלי', roles: STAFF, kind: 'page', base: 10, keywords: ['משמרת', 'מתי אני עובד', 'סידור', 'לוח', 'משמרות', 'שבוע', 'schedule', 'my shifts'] },
-  { id: 'constraints', label: 'הגשת אילוצים', hint: 'ימים ושעות שאי אפשר לעבוד בהם', href: '/staff/schedule?tab=availability', group: 'המשמרת שלי', roles: STAFF, kind: 'action', base: 6, keywords: ['אילוץ', 'חופש', 'יום חופש', 'בקשת חופש', 'לא יכול', 'זמינות', 'חופשה', 'availability', 'time off'] },
-  { id: 'swap', label: 'בקשת החלפת משמרת', hint: 'לבקש מעמית להחליף איתי', href: '/staff/schedule?tab=requests', group: 'המשמרת שלי', roles: STAFF, kind: 'action', base: 6, keywords: ['החלפה', 'להחליף', 'מחליף', 'לא יכול להגיע', 'swap', 'cover'] },
-  { id: 'checklist-open', label: 'צ׳קליסט פתיחה', hint: 'בדיקות לפני שפותחים את העגלה', href: '/staff/checklists', group: 'המשמרת שלי', roles: STAFF, kind: 'action', base: 8, ctx: 'morning', keywords: ['פתיחה', 'בוקר', 'רשימה', 'opening', 'checklist'] },
-  { id: 'checklist-close', label: 'צ׳קליסט סגירה', hint: 'בדיקות לפני שסוגרים ומסירה למשמרת הבאה', href: '/staff/checklists', group: 'המשמרת שלי', roles: STAFF, kind: 'action', base: 8, ctx: 'evening', keywords: ['סגירה', 'ערב', 'מסירה', 'סוף משמרת', 'closing', 'handover'] },
-  { id: 'report-issue', label: 'דיווח על תקלה או חוסר', hint: 'מכונה שבורה, חומר שנגמר, משהו שצריך טיפול', href: '/staff/checklists', group: 'המשמרת שלי', roles: STAFF, kind: 'action', base: 5, keywords: ['תקלה', 'שבור', 'נגמר', 'חסר', 'דווח', 'מכונה', 'report', 'broken'] },
+  { id: 'my-schedule', feature: 'schedule', label: 'משמרות ובקשות', hint: 'מתי אני עובד, אילוצים והחלפות', href: '/staff/schedule', group: 'המשמרת שלי', roles: STAFF, kind: 'page', base: 10, keywords: ['משמרת', 'מתי אני עובד', 'סידור', 'לוח', 'משמרות', 'שבוע', 'schedule', 'my shifts'] },
+  { id: 'constraints', feature: 'schedule', label: 'הגשת אילוצים', hint: 'ימים ושעות שאי אפשר לעבוד בהם', href: '/staff/schedule?tab=availability', group: 'המשמרת שלי', roles: STAFF, kind: 'action', base: 6, keywords: ['אילוץ', 'חופש', 'יום חופש', 'בקשת חופש', 'לא יכול', 'זמינות', 'חופשה', 'availability', 'time off'] },
+  { id: 'swap', feature: 'schedule', label: 'בקשת החלפת משמרת', hint: 'לבקש מעמית להחליף איתי', href: '/staff/schedule?tab=requests', group: 'המשמרת שלי', roles: STAFF, kind: 'action', base: 6, keywords: ['החלפה', 'להחליף', 'מחליף', 'לא יכול להגיע', 'swap', 'cover'] },
+  { id: 'checklist-open', feature: 'checklists', label: 'צ׳קליסט פתיחה', hint: 'בדיקות לפני שפותחים את העגלה', href: '/staff/checklists', group: 'המשמרת שלי', roles: STAFF, kind: 'action', base: 8, ctx: 'morning', keywords: ['פתיחה', 'בוקר', 'רשימה', 'opening', 'checklist'] },
+  { id: 'checklist-close', feature: 'checklists', label: 'צ׳קליסט סגירה', hint: 'בדיקות לפני שסוגרים ומסירה למשמרת הבאה', href: '/staff/checklists', group: 'המשמרת שלי', roles: STAFF, kind: 'action', base: 8, ctx: 'evening', keywords: ['סגירה', 'ערב', 'מסירה', 'סוף משמרת', 'closing', 'handover'] },
+  { id: 'report-issue', feature: 'checklists', label: 'דיווח על תקלה או חוסר', hint: 'מכונה שבורה, חומר שנגמר, משהו שצריך טיפול', href: '/staff/checklists', group: 'המשמרת שלי', roles: STAFF, kind: 'action', base: 5, keywords: ['תקלה', 'שבור', 'נגמר', 'חסר', 'דווח', 'מכונה', 'report', 'broken'] },
   { id: 'workshop', label: 'סדנת קפה מקצועית', hint: 'מדריך לעובדי עגלות הקפה', href: '/staff/workshop', group: 'לימוד והחשבון', roles: ALL, kind: 'page', base: 3, keywords: ['הדרכה', 'קפה', 'אספרסו', 'מצגת', 'למידה', 'workshop', 'barista', 'training'] },
+  { id: 'send-feedback', label: 'בקשה או משוב', hint: 'לכתוב ישירות להנהלה', href: '/staff/feedback', group: 'לימוד והחשבון', roles: STAFF, kind: 'page', base: 6, keywords: ['בקשה', 'משוב', 'הצעה', 'תלונה', 'תקלה', 'רעיון', 'לבקש', 'request', 'feedback'] },
+  { id: 'settings', label: 'הגדרות האפליקציה', hint: 'מראה, התראות, מסך הבית והתנתקות', href: '/staff/settings', group: 'לימוד והחשבון', roles: ALL, kind: 'page', base: 4, keywords: ['הגדרות', 'התראות', 'מראה', 'פרטיות', 'settings'] },
   // ── החשבון
   { id: 'profile', label: 'הפרופיל שלי', hint: 'פרטי חשבון, קוד כניסה והיסטוריה אישית', href: '/staff/profile', group: 'לימוד והחשבון', roles: ALL, kind: 'page', base: 4, keywords: ['חשבון', 'פרטים', 'שם', 'טלפון', 'אימייל', 'גוגל', 'profile', 'account'] },
   { id: 'payslip', label: 'התלוש שלי', hint: 'תלושי שכר לפי חודש', href: '/staff/profile', group: 'לימוד והחשבון', roles: STAFF, kind: 'action', base: 5, keywords: ['תלוש', 'שכר', 'משכורת', 'payslip', 'salary'] },
@@ -95,13 +109,14 @@ export function toolRolesFor(person: { op: boolean; manager: boolean; developer:
   if (person.developer) roles.push('dev')
   return roles
 }
-export const toolVisible = (entry: ToolEntry, roles: readonly ToolRole[]) => entry.roles.some((r) => roles.includes(r))
+/** `features`: what the owner switched on for the employees. Not given = every part is on. */
+export const toolVisible = (entry: ToolEntry, roles: readonly ToolRole[], features?: StaffFeatures) => (!entry.feature || !features || features[entry.feature]) && entry.roles.some((r) => roles.includes(r))
 
 /** The home screen's tool lists per kind of home, in the order of the existing dashboards. */
 export const HOME_TOOL_GROUPS: Record<'owner' | 'manager' | 'employee' | 'dev', { title: string; ids: string[] }[]> = {
   owner: [
     { title: 'הצוות והמשמרות', ids: ['staff-list', 'schedule-manage', 'checklists-track'] },
-    { title: 'שירות והזמנות', ids: ['pos-quick', 'pos-events', 'tablet-avail'] },
+    { title: 'שירות והזמנות', ids: ['shortages', 'pos-quick', 'pos-events', 'tablet-avail'] },
     { title: 'תפריט והעסק', ids: ['menu-editor', 'reviews', 'feedback', 'waitlist', 'kiosk', 'links', 'audit', 'intro', 'a11y'] },
   ],
   manager: [
@@ -116,5 +131,6 @@ export const HOME_TOOL_GROUPS: Record<'owner' | 'manager' | 'employee' | 'dev', 
   ],
   dev: [
     { title: 'כלי מפתח', ids: ['qa-review', 'dev-mode', 'dev-alerts'] },
+    { title: 'הצוות', ids: ['staff-feedback', 'shortages', 'stock-catalog'] },
   ],
 }

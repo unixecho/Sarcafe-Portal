@@ -23,7 +23,7 @@ export default function DockHost({ plan }: { plan: DockPlan | null }) {
   return (
     <>
       <div className="gl-dock-spacer" aria-hidden="true" />
-      <GlassDock kind={plan.kind} home={plan.home} />
+      <GlassDock kind={plan.kind} home={plan.home} tabs={plan.tabs} />
     </>
   )
 }

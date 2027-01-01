@@ -1,10 +1,12 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Bell, BellOff, BellRing, CalendarClock, CheckCircle2, ClipboardCheck, Repeat2, Share, Smartphone, X } from 'lucide-react'
+import { Bell, BellOff, BellRing, CalendarClock, CheckCircle2, ClipboardCheck, Repeat2, Share, Smartphone, X, MessageSquareText, PackageCheck } from 'lucide-react'
+import { useFeatures } from '@/components/app/FeaturesContext'
 import { haptic } from '@/lib/haptics'
 import {
   isIosDevice,
+  isNativeApp,
   isPushSupported,
   isStandaloneDisplay,
   isStaffPushActive,
@@ -45,7 +47,15 @@ const BENEFITS = [
   { icon: Repeat2, text: 'עובדים שמוסרים משמרת, ובקשות החלפה שמחכות לך' },
 ]
 
+/** While the schedule is off (lib/features): what alerts there are now. */
+const BENEFITS_OFF = [
+  { icon: PackageCheck, text: 'חוסר שדיווחתם עליו הגיע' },
+  { icon: MessageSquareText, text: 'הודעות מהמנהלים ותשובות לפניות שלכם' },
+]
+
 export default function StaffPushCard({ variant = 'home' }: { variant?: 'home' | 'wizard' }) {
+  const { features } = useFeatures()
+  const benefits = features.schedule ? BENEFITS : BENEFITS_OFF
   const [stage, setStage] = useState<Stage>('checking')
   const [test, setTest] = useState<TestState>('idle')
   const [detail, setDetail] = useState<string | null>(null)
@@ -54,6 +64,8 @@ export default function StaffPushCard({ variant = 'home' }: { variant?: 'home' |
     let current = true
     const settle = (next: Stage) => { if (current) setStage(next) }
     void (async () => {
+      // Our own app: the browser's alerts do not exist there (docs/SARCAFE_NATIVE_APPS.md).
+      if (isNativeApp()) return settle(variant === 'home' ? 'snoozed' : 'unsupported')
       // iOS in a plain browser tab exposes the Push API but subscribing fails — check first.
       if (isIosDevice() && !isStandaloneDisplay()) return settle('install')
       if (!isPushSupported()) return settle('unsupported')
@@ -117,7 +129,7 @@ export default function StaffPushCard({ variant = 'home' }: { variant?: 'home' |
       <section className={`app-push app-push--${variant}`} aria-label="התראות">
         <div className="app-push__head">
           <span className="app-push__icon"><Smartphone size={24} aria-hidden="true" /></span>
-          <div><h2>הוסיפו את Sarcafe למסך הבית</h2><p>באייפון, התראות עובדות רק מהאפליקציה שעל מסך הבית. ככה לא תפספסו משמרת, שינוי בסידור או צ׳קליסט.</p></div>
+          <div><h2>הוסיפו את Sarcafe למסך הבית</h2><p>באייפון, התראות עובדות רק מהאפליקציה שעל מסך הבית. {features.schedule ? 'ככה לא תפספסו משמרת, שינוי בסידור או צ׳קליסט.' : 'ככה לא תפספסו עדכון או הודעה מהמנהלים.'}</p></div>
         </div>
         <ol className="app-install__steps">
           <li>פתחו את Sarcafe ב־Safari.</li>
@@ -134,7 +146,7 @@ export default function StaffPushCard({ variant = 'home' }: { variant?: 'home' |
       <section className="app-push app-push--on" aria-label="התראות">
         <div className="app-push__row">
           <CheckCircle2 size={22} aria-hidden="true" className="app-push__ok" />
-          <div><strong>התראות פעילות במכשיר הזה</strong><small>משמרות, צ׳קליסטים ובקשות יגיעו אליך גם כשהאפליקציה סגורה.</small></div>
+          <div><strong>התראות פעילות במכשיר הזה</strong><small>{features.schedule ? 'משמרות, צ׳קליסטים ובקשות יגיעו אליך גם כשהאפליקציה סגורה.' : 'עדכונים והודעות יגיעו אליך גם כשהאפליקציה סגורה.'}</small></div>
           <button type="button" className="app-push__icon-button press" onClick={() => void turnOff()} aria-label="כיבוי התראות"><BellOff size={18} aria-hidden="true" /></button>
         </div>
         <button type="button" className="app-push__test press" disabled={test === 'sending'} onClick={() => void sendTest()}>{test === 'sending' ? 'שולח…' : 'שליחת התראת בדיקה'}</button>
@@ -172,7 +184,7 @@ export default function StaffPushCard({ variant = 'home' }: { variant?: 'home' |
         {variant === 'home' && <button type="button" className="app-push__icon-button press" onClick={snooze} aria-label="לא עכשיו"><X size={18} aria-hidden="true" /></button>}
       </div>
       <ul className="app-push__list">
-        {BENEFITS.map(({ icon: Icon, text }) => <li key={text}><Icon size={18} aria-hidden="true" /><span>{text}</span></li>)}
+        {benefits.map(({ icon: Icon, text }) => <li key={text}><Icon size={18} aria-hidden="true" /><span>{text}</span></li>)}
       </ul>
       {stage === 'failed' && <p className="app-notifications__error" role="alert">לא הצלחנו להפעיל את ההתראות. נסו שוב, ואם זה חוזר, רעננו את העמוד.</p>}
       <button type="button" className="app-install__button app-install__primary press" disabled={stage === 'busy'} onClick={() => void enable()}>

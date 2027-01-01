@@ -15,8 +15,10 @@ import webpush from 'web-push'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { ensureVapidConfigured } from './send'
 import { isAllowedPushEndpoint } from './endpoint'
-import { hasAnyMenuEditAccess } from '@/lib/staff/access'
+import { hasAnyMenuEditAccess, isOp } from '@/lib/staff/access'
 import { isDeveloper } from '@/lib/checklists/developer'
+import { getStaffFeatures } from '@/lib/features/server'
+import { kindVisible, visibleFeatures } from '@/lib/features/rules'
 import { alertTitle, pushPathFor } from './staff-rules'
 
 type Service = ReturnType<typeof createServiceRoleClient>
@@ -128,17 +130,24 @@ export async function flushStaffPush(): Promise<{ claimed: number; sent: number 
     const reachable = [...perPerson.keys()].filter((staffId) => (subscriptions.get(staffId) ?? []).length > 0)
     const managers = new Set<string>()
     const developers = new Set<string>()
+    const owners = new Set<string>()
+    const features = await getStaffFeatures()
     if (reachable.length > 0) {
       const { data: people } = await service.from('staff').select('id, role, badge, email').in('id', reachable)
       for (const person of people ?? []) {
         if (hasAnyMenuEditAccess(person as { role?: string | null; badge?: string | null })) managers.add(person.id as string)
+        if (isOp(person as { role?: string | null; badge?: string | null })) owners.add(person.id as string)
         // The developer's alerts say who they are for (owner / developer); nobody else's do.
         if (isDeveloper(person as { badge?: string | null; email?: string | null })) developers.add(person.id as string)
       }
     }
 
     let sent = 0
-    for (const [staffId, rows] of perPerson) {
+    for (const [staffId, all] of perPerson) {
+      // Alerts of a part the owner switched off (the schedule, the checklists) do not buzz the people who no longer see it.
+      const visible = visibleFeatures(features, { op: owners.has(staffId), developer: developers.has(staffId) })
+      const rows = all.filter((row) => kindVisible(row.kind, visible))
+      if (rows.length === 0) continue
       const devices = subscriptions.get(staffId) ?? []
       if (devices.length === 0) {
         await recordOutcome(service, rows, [], 0) // claimed with nobody to send to: on record, so it is not a mystery later

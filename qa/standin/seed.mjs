@@ -8,6 +8,8 @@
 // week's row: on a Saturday that is next week, the board (which reads by week) and the day sheet (which reads by date) disagreed, and
 // the day-filling test failed every Saturday for four weeks. qa/stages/unit.mjs "fixture-rules" checks these rules on every weekday
 // and on the calendar's edges.
+import fs from 'node:fs'
+import { createHash } from 'node:crypto'
 import { fakeJwt } from './supabase.mjs'
 import { nowDate, now } from '../lib/clock.mjs'
 
@@ -24,6 +26,7 @@ export const ID = {
   noa: 'a0000000-0000-4000-8000-000000000006',    // Maor, notifications on
   roi: 'a0000000-0000-4000-8000-000000000007',    // GH, INACTIVE, notifications on
   shira: 'a0000000-0000-4000-8000-000000000008',  // every branch, notifications on, switched off at Maor
+  talmei: '55555555-5555-4555-8555-555555555555', // the third branch: for the staff only, not listed to customers
   weekGh: 'b0000000-0000-4000-8000-000000000001',
   weekMaor: 'b0000000-0000-4000-8000-000000000002',
   weekDraft: 'b0000000-0000-4000-8000-000000000003',
@@ -52,6 +55,17 @@ export const tokenFor = (who) => fakeJwt({ sub: SESSIONS[who].sub, session_id: S
 export const fillWeekStart = (t = today()) => addDays(weekStart(t), 14)
 
 /** opts.today (YYYY-MM-DD) builds the fixture for another day (the unit stage checks it on every weekday); default: the QA clock's. */
+// The catalog employees report from, read from the migration itself (20270101120000), so the tests run on the owner's real list.
+const stockId = (kind, key) => { const h = createHash('md5').update(`sarcafe-stock:${kind}:${key}`).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}` }
+export const stockItemId = (key) => stockId('item', key)
+export function stockSeed() {
+  const sql = fs.readFileSync(new URL('../../supabase/migrations/20270101120000_stock_shortages_staff_feedback.sql', import.meta.url), 'utf8')
+  const stamp = { active: true, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }
+  const items = [...sql.matchAll(/\('([\w-]+)', '([\w.]+)', '([^']+)', array\[([^\]]*)\], (\d+), (\d+)\)/g)].map(([, k, cat, name, kw, order, pop]) => ({ id: stockId('item', k), category_id: stockId('cat', cat), name, keywords: [...kw.matchAll(/'([^']+)'/g)].map((x) => x[1]), sort_order: Number(order), popularity: Number(pop), report_count: 0, ...stamp }))
+  const categories = [...sql.matchAll(/\('([\w.]+)', (null|'[\w]+'), '([^']+)', (\d+)\)/g)].map(([, k, parent, name, order]) => ({ id: stockId('cat', k), parent_id: parent === 'null' ? null : stockId('cat', parent.slice(1, -1)), name, sort_order: Number(order), ...stamp }))
+  return { categories, items }
+}
+
 export function seed(opts = {}) {
   const t = opts.today ?? today()
   const nowMs = opts.today ? Date.parse(`${t}T08:00:00Z`) : now()
@@ -79,6 +93,7 @@ export function seed(opts = {}) {
     branches: [
       { id: ID.gh, slug: 'givat-haviva', name: { he: 'גבעת חביבה', en: 'Givat Haviva' }, kind: 'permanent', timezone: 'Asia/Jerusalem', active: true, created_at: '2026-01-01T00:00:00Z', hours: null },
       { id: ID.maor, slug: 'maor', name: { he: 'מאור', en: 'Maor' }, kind: 'permanent', timezone: 'Asia/Jerusalem', active: true, created_at: '2026-01-02T00:00:00Z', hours: null },
+      ...(opts.third ? [{ id: ID.talmei, slug: 'talmei-elazar', name: { he: 'תלמי אלעזר', en: 'Talmei Elazar' }, kind: 'permanent', timezone: 'Asia/Jerusalem', active: true, public_listed: false, created_at: '2027-01-01T00:00:00Z', hours: null }] : []),
     ],
     staff: [
       staff(ID.owner, 'אורית', { role: 'owner', branch_id: null, auth_user_id: AUTH.owner }),
@@ -90,6 +105,12 @@ export function seed(opts = {}) {
       staff(ID.roi, 'רועי', { active: false }),
       staff(ID.shira, 'שירה', { branch_id: null }),
     ],
+    // both parts on: most of the suite tests the schedule and the checklists. The tests of the switches turn them off (features.switches).
+    app_settings: [{ key: 'staff_features', value: { schedule: true, checklists: true }, is_public: true }],
+    stock_categories: stockSeed().categories,
+    stock_items: stockSeed().items,
+    stock_reports: [],
+    staff_feedback: [],
     schedule_members: [{ branch_id: ID.maor, staff_id: ID.shira, schedulable: false }],
     staff_push_subscriptions: [ID.owner, ID.dev, ID.gm, ID.dana, ID.noa, ID.roi, ID.shira].map((id, i) => ({ id: crypto.randomUUID(), staff_id: id, endpoint: `https://fcm.googleapis.com/fcm/send/qa-${i}`, p256dh: 'qa', auth: 'qa', created_at: '2026-01-01T00:00:00Z', last_seen_at: '2026-01-01T00:00:00Z' })),
     shifts: [

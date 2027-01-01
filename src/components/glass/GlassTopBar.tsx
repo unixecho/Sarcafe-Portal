@@ -1,9 +1,9 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Glass, Menu, type MenuEntry } from 'glisse'
-import { Beaker, Bell, BellRing, Check, CircleAlert, CircleCheck, ClipboardCheck, LogOut, Palette, UserRound } from 'lucide-react'
+import { Beaker, Bell, BellRing, Check, CircleAlert, CircleCheck, ClipboardCheck, LogOut, MapPin, Palette, UserRound } from 'lucide-react'
 import { pushPathFor } from '@/lib/push/staff-rules'
 import { noticeTone } from '@/lib/push/notice-tone'
 import { clearDashboardBranchConfirmed } from '@/lib/branches/current'
@@ -140,11 +140,18 @@ export default function GlassTopBar({ title, account, logo = '/sarcafe-logo.png'
   }, [account.developer, router])
 
   const showBranches = !!branch && branch.branches.length > 1
+  const picker = useRef<HTMLDivElement>(null)
+  const here = branch?.branches.find((b) => b.slug === branch.slug)
   return (
     <header className="gl-top">
       <Glass className="gl-top__bar">
         <span className="gl-top__logo"><img src={logo} alt="Sarcafe" width={32} height={32} /></span>
-        {showBranches ? (
+        {showBranches && branch.branches.length > 2 ? (
+          <div className="gl-top__branch gl-top__branch--menu" ref={picker}>
+            <Menu aria-label={`החלפת סניף. עכשיו: ${here?.name ?? ''}`} align="end" icon={<MapPin size={20} />} items={branch.branches.map((b) => ({ label: b.name, icon: b.slug === branch.slug ? <Check size={18} /> : <MapPin size={18} />, onSelect: () => branch.select(b.slug) }))} />
+            <button type="button" className="gl-top__pick" tabIndex={-1} aria-hidden="true" onClick={() => picker.current?.querySelector<HTMLButtonElement>('button[aria-haspopup]')?.click()}>{here?.name ?? title}</button>
+          </div>
+        ) : showBranches ? (
           <div className="gl-top__branch">
             <Seg label="סניף" value={branch.slug} onChange={branch.select} items={branch.branches.map((b) => ({ value: b.slug, label: b.name }))} />
           </div>

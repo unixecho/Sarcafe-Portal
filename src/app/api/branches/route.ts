@@ -12,6 +12,7 @@ import { getBranches } from '@/lib/branches/server'
 // exclusion is already getBranches()'s default; it is spelled out so nobody
 // "fixes" this call to match the owner pages (which pass includeEvents: true).
 export const GET = apiRoute(async () => {
-  const branches = await getBranches({ includeEvents: false })
+  // ...and a branch the owner has not opened to customers yet is not listed either.
+  const branches = await getBranches({ includeEvents: false, publicOnly: true })
   return NextResponse.json({ branches })
 })

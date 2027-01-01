@@ -5,12 +5,12 @@ import { createRequire } from 'node:module'
 import ts from 'typescript'
 import { createStage, assert, startChecks } from '../lib/harness.mjs'
 import { buildReport } from '../lib/report.mjs'
-import { seed, ID, fillWeekStart, weekStart, addDays } from '../standin/seed.mjs'
+import { seed, stockSeed, ID, fillWeekStart, weekStart, addDays } from '../standin/seed.mjs'
 import { qaShiftClock, sweepMoments, jerusalemDate, jerusalemInstant, nextDstSwitch } from '../lib/clock.mjs'
 import { createStage as createProbeStage } from '../lib/harness.mjs'
 import vm from 'node:vm'
 
-const MODULES = ['src/lib/tools/index.ts', 'src/lib/tools/search.ts', 'src/lib/tools/badges.ts', 'src/lib/team-message/rules.ts', 'src/lib/push/notice-tone.ts', 'src/lib/qa/report.ts', 'src/lib/staff/access.ts', 'src/lib/checklists/developer.ts', 'src/lib/nav/dock.ts', 'src/lib/kiosk/device-settings.ts', 'src/lib/kiosk/remote-rules.ts', 'src/lib/kiosk/pin-record.ts', 'src/lib/kiosk/stock.ts', 'src/lib/kiosk/enroll.ts', 'src/lib/kiosk/menu-edit.ts', 'src/lib/qa/digest.ts']
+const MODULES = ['src/lib/text/fold.ts', 'src/lib/features/rules.ts', 'src/lib/stock/search.ts', 'src/lib/stock/access.ts', 'src/lib/tools/index.ts', 'src/lib/tools/search.ts', 'src/lib/tools/badges.ts', 'src/lib/team-message/rules.ts', 'src/lib/push/notice-tone.ts', 'src/lib/qa/report.ts', 'src/lib/staff/access.ts', 'src/lib/checklists/developer.ts', 'src/lib/nav/dock.ts', 'src/lib/kiosk/device-settings.ts', 'src/lib/kiosk/remote-rules.ts', 'src/lib/kiosk/pin-record.ts', 'src/lib/kiosk/stock.ts', 'src/lib/kiosk/enroll.ts', 'src/lib/kiosk/menu-edit.ts', 'src/lib/qa/digest.ts']
 
 function load(root) {
   const out = path.join(root, 'qa/.cache/unit')
@@ -26,7 +26,7 @@ function load(root) {
   }
   const req = createRequire(path.join(out, 'x.js'))
   const get = (rel) => req(`./${rel.replace(/\.ts$/, '.js')}`)
-  return { tools: get('src/lib/tools/index.ts'), search: get('src/lib/tools/search.ts'), badges: get('src/lib/tools/badges.ts'), rules: get('src/lib/team-message/rules.ts'), tone: get('src/lib/push/notice-tone.ts'), report: get('src/lib/qa/report.ts'), dock: get('src/lib/nav/dock.ts'), remote: { ...get('src/lib/kiosk/remote-rules.ts'), ...get('src/lib/kiosk/pin-record.ts') }, digest: get('src/lib/qa/digest.ts'), stock: get('src/lib/kiosk/stock.ts'), enroll: get('src/lib/kiosk/enroll.ts'), menuEdit: get('src/lib/kiosk/menu-edit.ts') }
+  return { tools: get('src/lib/tools/index.ts'), search: get('src/lib/tools/search.ts'), badges: get('src/lib/tools/badges.ts'), rules: get('src/lib/team-message/rules.ts'), tone: get('src/lib/push/notice-tone.ts'), report: get('src/lib/qa/report.ts'), dock: get('src/lib/nav/dock.ts'), features: get('src/lib/features/rules.ts'), shortages: { ...get('src/lib/stock/search.ts'), ...get('src/lib/stock/access.ts') }, remote: { ...get('src/lib/kiosk/remote-rules.ts'), ...get('src/lib/kiosk/pin-record.ts') }, digest: get('src/lib/qa/digest.ts'), stock: get('src/lib/kiosk/stock.ts'), enroll: get('src/lib/kiosk/enroll.ts'), menuEdit: get('src/lib/kiosk/menu-edit.ts') }
 }
 
 export function unitStage(root) {
@@ -60,32 +60,87 @@ export function unitStage(root) {
   // The dock lives in the layouts (DockHost) and shows on tab roots only; src/lib/nav/dock.ts decides who gets which tabs.
   stage.test('dock-plan', 'הסרגל התחתון: כל אחד מקבל את הלשוניות שלו, רק בעמודי הלשוניות, ואף לשונית של עובד/ת לא מובילה לעמוד בעלים', 'security', async () => {
     const d = m.dock
+    const ON = { schedule: true, checklists: true }
     const pick = (plan) => plan && { kind: plan.kind, home: plan.home }
     const owner = { role: 'owner', badge: null, via: 'google', quick: false }
     const gm = { role: 'staff', badge: 'general_manager', via: 'google', quick: false }
     const emp = { role: 'staff', badge: null, via: 'google', quick: false }
     const dev = { role: 'owner', badge: 'developer', via: 'google', quick: false }
-    assert.equal(d.dockPlanFor(null, 'staff'), null, 'signed out')
-    assert.equal(d.dockPlanFor({ ...emp, via: 'employee_code', quick: true }, 'staff'), null, 'a six-digit-code sign-in has no dock')
-    assert.equal(d.dockPlanFor({ ...owner, quick: true }, 'owner'), null, 'a quick session has no dock')
-    assert.deepEqual(pick(d.dockPlanFor(owner, 'owner')), { kind: 'manager', home: '/owner/dashboard' })
-    assert.equal(d.dockPlanFor(owner, 'staff'), null, 'an owner visiting a /staff page gets no employee dock')
-    assert.deepEqual(pick(d.dockPlanFor(gm, 'staff')), { kind: 'employee', home: '/staff' })
-    assert.equal(d.dockPlanFor(gm, 'owner'), null, 'a general manager on an /owner page gets no owner dock')
-    assert.deepEqual(pick(d.dockPlanFor(emp, 'staff')), { kind: 'employee', home: '/staff' })
-    assert.deepEqual(pick(d.dockPlanFor(dev, 'staff')), { kind: 'manager', home: '/staff/dev' })
-    const ep = d.dockPlanFor(emp, 'staff')
+    assert.equal(d.dockPlanFor(null, 'staff', ON), null, 'signed out')
+    assert.equal(d.dockPlanFor({ ...emp, via: 'employee_code', quick: true }, 'staff', ON), null, 'a six-digit-code sign-in has no dock')
+    assert.equal(d.dockPlanFor({ ...owner, quick: true }, 'owner', ON), null, 'a quick session has no dock')
+    assert.deepEqual(pick(d.dockPlanFor(owner, 'owner', ON)), { kind: 'manager', home: '/owner/dashboard' })
+    assert.equal(d.dockPlanFor(owner, 'staff', ON), null, 'an owner visiting a /staff page gets no employee dock')
+    assert.deepEqual(pick(d.dockPlanFor(gm, 'staff', ON)), { kind: 'employee', home: '/staff' })
+    assert.equal(d.dockPlanFor(gm, 'owner', ON), null, 'a general manager on an /owner page gets no owner dock')
+    assert.deepEqual(pick(d.dockPlanFor(emp, 'staff', ON)), { kind: 'employee', home: '/staff' })
+    assert.deepEqual(pick(d.dockPlanFor(dev, 'staff', ON)), { kind: 'manager', home: '/staff/dev' })
+    const ep = d.dockPlanFor(emp, 'staff', ON)
     for (const p of ['/staff', '/staff/schedule', '/staff/checklists', '/staff/profile']) assert.ok(d.onDockRoot(ep, p), `employee dock on ${p}`)
     for (const p of ['/staff/onboarding', '/staff/checklists/abc', '/staff/schedule/givat-haviva', '/staff/pos', '/staff/dev', '/owner/dashboard']) assert.ok(!d.onDockRoot(ep, p), `no employee dock on ${p}`)
-    const op = d.dockPlanFor(owner, 'owner')
+    const op = d.dockPlanFor(owner, 'owner', ON)
     for (const p of ['/owner/dashboard', '/owner/schedule', '/owner/staff', '/owner/checklists', '/owner/kiosk/control']) assert.ok(d.onDockRoot(op, p), `owner dock on ${p}`)
     for (const p of ['/owner/kiosk', '/owner/schedule/print', '/owner/checklists/x', '/owner/editor']) assert.ok(!d.onDockRoot(op, p), `no owner dock on ${p}`)
+    // with both parts off (how the business runs now, 2027-01-01): no tab leads to the schedule or the checklists
+    const OFF = { schedule: false, checklists: false }
+    const offEmp = d.dockPlanFor(emp, 'staff', OFF)
+    assert.deepEqual(offEmp.tabs, ['home', 'shortages', 'workshop', 'feedback', 'profile'], 'employee tabs while off')
+    for (const p of ['/staff/schedule', '/staff/checklists']) assert.ok(!d.onDockRoot(offEmp, p), `${p} has no dock while off`)
+    assert.ok(d.onDockRoot(offEmp, '/staff/shortages'), 'dock on the shortages')
+    assert.deepEqual(d.dockPlanFor(owner, 'owner', OFF).tabs, ['home', 'shortages', 'staff', 'feedback', 'more'], 'owner tabs while off')
     // the employee tabs never lead to an owner-only page (the middleware's list)
     const mw = fs.readFileSync(path.join(root, 'src/proxy.ts'), 'utf8')
     const opOnly = [...(mw.match(/const OP_ONLY_PREFIXES = \[([\s\S]*?)\]/)?.[1] ?? '').matchAll(/'([^']+)'/g)].map((x) => x[1])
     assert.ok(opOnly.length > 3, 'could not read OP_ONLY_PREFIXES')
     const roots = ep.roots.map((re) => re.replace(/^\^|\$$/g, ''))
     assert.deepEqual(roots.filter((r) => opOnly.some((pfx) => r === pfx || r.startsWith(`${pfx}/`))), [], 'employee tab on an owner-only page')
+  })
+  stage.test('feature-rules', 'הבעלים מכבה חלק באפליקציה: עובדים לא רואים אותו בשום מקום, וערך חסר או מקולקל נחשב כבוי', 'security', async () => {
+    const f = m.features
+    for (const odd of [null, undefined, 'x', [], { schedule: 'true' }, { schedule: 1 }]) assert.deepEqual(f.normalizeStaffFeatures(odd), { schedule: false, checklists: false }, JSON.stringify(odd) ?? 'undefined')
+    assert.deepEqual(f.normalizeStaffFeatures({ schedule: true }), { schedule: true, checklists: false })
+    const off = { schedule: false, checklists: false }
+    assert.deepEqual(f.visibleFeatures(off, { op: false, developer: false }), off, 'an employee')
+    assert.deepEqual(f.visibleFeatures(off, { op: true, developer: false }), { schedule: true, checklists: true }, 'an owner prepares it')
+    for (const role of [['staff'], ['manager', 'staff'], ['op']]) {
+      const offered = m.tools.TOOLS.filter((t) => m.tools.toolVisible(t, role, off)).filter((t) => /schedule|checklist|owner\/issues/.test(t.href))
+      assert.deepEqual(offered.map((t) => t.id), [], `${role}: a tool of a part that is off`)
+    }
+    assert.ok(!m.search.searchTools('משמרת', { roles: ['staff'], hour: 9, usage: {}, features: off }).some((x) => x.entry.feature), 'search offers a part that is off')
+    assert.equal(m.search.searchTools('נגמר החלב', { roles: ['staff'], hour: 9, usage: {}, features: off })[0]?.entry.id, 'shortages-report')
+  })
+  // The owner's words: "once they type ח we need to autocomplete to the most popular and reasonable item". On the real catalog.
+  stage.test('stock-search', 'חיפוש חוסרים: "ח" מציע חלב ראשון, ואות אחת, שגיאת כתיב, מילה נרדפת ומקלדת באנגלית מוצאות את הפריט', 'unit', async () => {
+    const q = m.shortages
+    const raw = stockSeed()
+    assert.equal(raw.items.length, 52, 'items read from the migration')
+    assert.equal(raw.categories.length, 23, 'categories read from the migration')
+    const catalog = { categories: raw.categories.map((c) => ({ id: c.id, parentId: c.parent_id, name: c.name, order: c.sort_order })), items: raw.items.map((i) => ({ id: i.id, categoryId: i.category_id, name: i.name, keywords: i.keywords, order: i.sort_order, popularity: i.popularity, reports: 0 })) }
+    const first = (text, c = catalog) => q.searchStock(text, c)[0]?.name
+    const wanted = { ח: 'חלב', חל: 'חלב', חלב: 'חלב', 'חלב ש': 'חלב שיבולת שועל', שקד: 'חלב שקדים', סויה: 'חלב סויה', קפה: 'פולי קפה', נטול: 'קפה נטול קפאין', קולה: 'קוקה קולה', coke: 'קוקה קולה', milk: 'חלב', כוס: 'כוסות חד״פ קטנות', 'כוסות גדולות': 'כוסות חד״פ גדולות', סוכר: 'סוכר לבן', זבל: 'שקיות זבל', קרח: 'קרח לשתייה', קרואסון: 'מאפים', פנטה: 'פאנטה', jkc: 'חלב' }
+    const wrong = Object.entries(wanted).filter(([text, name]) => first(text) !== name).map(([text, name]) => `${text}: wanted ${name}, got ${first(text)}`)
+    assert.deepEqual(wrong, [], 'first suggestion:')
+    assert.deepEqual(q.searchStock('', catalog), [], 'nothing typed')
+    assert.deepEqual(q.searchStock('!!!', catalog), [], 'only signs')
+    // every letter that starts an item's name finds something at once
+    for (const letter of new Set(catalog.items.map((i) => i.name[0]))) assert.ok(q.searchStock(letter, catalog).length, `nothing for ${letter}`)
+    // what the branches keep reporting climbs by itself
+    const busy = { ...catalog, items: catalog.items.map((i) => (i.name === 'סוכר חום' ? { ...i, reports: 60 } : i)) }
+    assert.equal(first('סוכר', busy), 'סוכר חום', 'a much-reported item')
+    assert.equal(q.popularStock(catalog)[0].name, 'חלב')
+    // a big catalog stays instant
+    const many = { ...catalog, items: Array.from({ length: 1000 }, (_, i) => ({ ...catalog.items[i % 52], id: String(i), name: `${catalog.items[i % 52].name} ${i}` })) }
+    const t0 = performance.now(); for (let i = 0; i < 20; i++) q.searchStock('חלב ש', many)
+    assert.ok((performance.now() - t0) / 20 < 40, 'slower than 40 ms on 1,000 items')
+  })
+  stage.test('stock-access', 'חוסרים: עובד/ת מדווח/ת בסניף שלו/ה, מנהל/ת עוקב/ת בסניף שלו/ה, בעלים ומפתח/ת בכולם; פניות: בעלים ומפתח/ת בלבד', 'security', async () => {
+    const a = m.shortages
+    const owner = { role: 'owner', badge: null, branch_id: null }, gm = { role: 'employee', badge: 'general_manager', branch_id: 'x' }, emp = { role: 'employee', badge: null, branch_id: 'x' }, roam = { role: 'employee', badge: null, branch_id: null }, dev = { role: 'employee', badge: 'developer', branch_id: 'x' }
+    assert.deepEqual([owner, gm, emp, roam, dev].map((p) => a.canReportAt(p, 'y')), [true, false, false, true, false], 'report at another branch')
+    assert.deepEqual([owner, gm, emp, roam, dev].map((p) => a.canTrackBranch(p, 'x')), [true, true, false, false, true], 'follow a branch')
+    assert.equal(a.canTrackBranch(gm, 'y'), false, 'a manager follows another branch')
+    assert.deepEqual([owner, gm, emp, dev].map((p) => a.canManageStock(p)), [true, true, false, true], 'keep the catalog')
+    assert.deepEqual([owner, gm, emp, dev].map((p) => a.canReadStaffFeedback(p)), [true, false, false, true], 'read the team messages')
   })
   stage.test('kiosk-pin-rules', 'קוד צוות לקיוסק מלוח הבקרה: רק 6–8 ספרות שאי אפשר לנחש, ונשמר רק כרשומה של האפליקציה', 'security', async () => {
     const r = m.remote

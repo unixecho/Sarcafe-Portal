@@ -2,7 +2,7 @@
 // limits, duplicates, leaks) and the tool finder's history that follows a person across devices.
 import { randomUUID } from 'node:crypto'
 import { createStage, assert } from '../lib/harness.mjs'
-import { ID } from '../standin/seed.mjs'
+import { ID, stockItemId } from '../standin/seed.mjs'
 import { signToken } from '../standin/supabase.mjs'
 import { OIDC_ISSUER } from './app.mjs'
 import fs from 'node:fs'
@@ -276,5 +276,119 @@ export function featuresStage(live) {
     assert.ok(missing.json.digest.body.includes('הקיוסק: הדוח לא הגיע'))
   })
 
+
+  // ── shortages, the catalog, the team's messages and the owner's switches (docs/SARCAFE_SHORTAGES.md)
+  const report = (as, items, branch = 'givat-haviva') => live().call('/api/staff/shortages', { method: 'POST', as, origin: true, body: { branch, items } })
+  const alerts = (kind) => live().db('schedule_notifications').filter((n) => n.kind === kind)
+  // these alerts are written just after the answer went out (next/server after())
+  const alerted = async (kind, count) => { for (let i = 0; i < 40 && alerts(kind).length < count; i++) await new Promise((r) => setTimeout(r, 50)); return alerts(kind).map((n) => n.staff_id).sort() }
+  const act = (as, body) => live().call('/api/owner/shortages/catalog', { method: 'POST', as, origin: true, body })
+
+  stage.test('stock-flow', 'חוסרים מקצה לקצה: דיווח, התראה למי שעוקב, דיווח חוזר בלי כפילות, הוזמן, הגיע, ועדכון למי שדיווח', 'e2e', async () => { fresh()
+    const milk = stockItemId('milk')
+    const sent = await report('dana', [{ itemId: milk, level: 'low' }, { itemId: null, name: 'ווי תלייה', level: 'out', note: 'לשירותים' }])
+    assert.status(sent, 200)
+    assert.equal(sent.json.sent, 2)
+    noLeak(sent.text.replace(/"(id|itemId|branchId)":"[^"]+"/g, ''))
+    assert.deepEqual(await alerted('stock.report', 3), [ID.owner, ID.dev, ID.gm].sort(), 'alerted: the owners and the branch manager, not the reporter or other employees')
+    assert.match(alerts('stock.report')[0].body, /חלב/)
+    const before = alerts('stock.report').length
+    const again = await report('itai', [{ itemId: milk, level: 'low' }])
+    assert.status(again, 200)
+    const rows = live().db('stock_reports').filter((r) => r.item_id === milk && r.branch_id === ID.gh)
+    assert.equal(rows.length, 1, 'one row per item and branch'); assert.equal(rows[0].times_reported, 2)
+    await new Promise((r) => setTimeout(r, 300))
+    assert.equal(alerts('stock.report').length, before, 'the same shortage again is not a second alert')
+    const ordered = await live().call('/api/owner/shortages', { method: 'PATCH', as: 'owner', origin: true, body: { ids: [rows[0].id], status: 'ordered' } })
+    assert.status(ordered, 200); assert.equal(rows[0].status, 'ordered')
+    const arrived = await live().call('/api/owner/shortages', { method: 'PATCH', as: 'gm', origin: true, body: { ids: [rows[0].id], status: 'resolved' } })
+    assert.status(arrived, 200); assert.equal(rows[0].status, 'resolved')
+    assert.deepEqual(await alerted('stock.resolved', 1), [ID.dana], 'the reporter hears that it arrived')
+    const history = await live().call('/api/owner/shortages?view=history', { as: 'owner' })
+    assert.equal(history.json.closed[0].name, 'חלב'); assert.ok(history.json.top.some((t) => t.name === 'חלב'), 'counted')
+  })
+  stage.test('stock-cancel', 'ביטול דיווח: רק מי שדיווח, ורק כל עוד לא טופל', 'e2e', async () => { fresh()
+    const sent = await report('dana', [{ itemId: stockItemId('soda'), level: 'out' }])
+    const id = sent.json.open.find((r) => r.name === 'סודה').id
+    assert.status(await live().call('/api/staff/shortages', { method: 'DELETE', as: 'itai', origin: true, body: { id } }), 409)
+    assert.status(await live().call('/api/staff/shortages', { method: 'DELETE', as: 'dana', origin: true, body: { id } }), 200)
+    assert.equal(live().db('stock_reports').find((r) => r.id === id).status, 'cancelled')
+  })
+  stage.test('stock-roles', 'חוסרים: עובד/ת לא מדווח/ת לסניף אחר ולא עוקב/ת; מנהל/ת לא נוגע/ת בסניף אחר; רק מי שמותר משנה את הרשימה', 'security', async () => { fresh()
+    assert.status(await report('dana', [{ itemId: stockItemId('milk'), level: 'out' }], 'maor'), 403)
+    for (const [url, method, body] of [['/api/owner/shortages', 'GET'], ['/api/owner/shortages/catalog', 'GET'], ['/api/owner/staff-feedback', 'GET'], ['/api/owner/features', 'GET'], ['/api/owner/features', 'PATCH', { feature: 'schedule', enabled: false }]]) assert.status(await live().call(url, { as: 'dana', method, body, origin: true }), 403)
+    assert.status(await report('noa', [{ itemId: stockItemId('ice'), level: 'out' }], 'maor'), 200)
+    const maor = live().db('stock_reports').find((r) => r.branch_id === ID.maor)
+    assert.status(await live().call('/api/owner/shortages', { method: 'PATCH', as: 'gm', origin: true, body: { ids: [maor.id], status: 'resolved' } }), 403)
+    const seen = await live().call('/api/owner/shortages', { as: 'gm' })
+    assert.ok(seen.json.open.every((r) => r.branchId === ID.gh), 'a manager sees their own branch only')
+    assert.status(await act('dana', { action: 'remove_item', id: stockItemId('milk') }), 403)
+    for (const url of ['/api/owner/staff-feedback', '/api/owner/features']) assert.status(await live().call(url, { as: 'gm' }), 403)
+  })
+  stage.test('stock-validate', 'חוסרים: רשימה ריקה, יותר מ־40 פריטים, רמה או מזהה לא מוכרים נדחים', 'security', async () => { fresh()
+    for (const items of [[], Array.from({ length: 41 }, () => ({ itemId: stockItemId('milk'), level: 'out' })), [{ itemId: stockItemId('milk'), level: 'maybe' }], [{ itemId: 'x', level: 'out' }], [{ itemId: null, level: 'out' }]]) {
+      const res = await report('dana', items)
+      assert.equal(res.status, 400, JSON.stringify(items).slice(0, 60))
+    }
+  })
+  stage.test('stock-catalog', 'רשימת הפריטים: בעלים, מנהל/ת ומפתח/ת מוסיפים, משנים ומסירים; פריט שהוסר לא מוצע יותר', 'e2e', async () => { fresh()
+    const cans = live().db('stock_categories').find((c) => c.name === 'פחיות').id
+    const added = await act('gm', { action: 'add_item', categoryId: cans, name: 'קולה זירו' })
+    assert.status(added, 200)
+    const item = added.json.catalog.items.find((i) => i.name === 'קולה זירו')
+    assert.ok(item, 'the new item is in the answer')
+    assert.status(await act('owner', { action: 'add_item', categoryId: cans, name: 'קולה זירו' }), 409)
+    assert.status(await act('dev', { action: 'edit_item', id: item.id, name: 'קוקה קולה זירו', categoryId: cans, keywords: ['זירו'], popularity: 60 }), 200)
+    assert.status(await report('dana', [{ itemId: item.id, level: 'out' }]), 200)
+    const removed = await act('owner', { action: 'remove_item', id: item.id })
+    assert.ok(!removed.json.catalog.items.some((i) => i.id === item.id), 'gone from the list')
+    assert.status(await report('dana', [{ itemId: item.id, level: 'out' }]), 409)
+    assert.ok(live().db('stock_reports').some((r) => r.item_name === 'קוקה קולה זירו'), 'its old report stays')
+    const cat = await act('owner', { action: 'add_category', name: 'גלידות', parentId: null })
+    const id = cat.json.catalog.categories.find((c) => c.name === 'גלידות').id
+    assert.status(await act('owner', { action: 'add_item', categoryId: id, name: 'גלידת וניל' }), 200)
+    const gone = await act('owner', { action: 'remove_category', id })
+    assert.ok(!gone.json.catalog.items.some((i) => i.name === 'גלידת וניל'), 'its items go with it')
+  })
+  stage.test('feedback-flow', 'בקשה או משוב: מגיע לבעלים ולמפתח/ת בלבד, והכותב/ת מקבל/ת עדכון כשטופל', 'e2e', async () => { fresh()
+    const res = await live().call('/api/staff/feedback', { method: 'POST', as: 'dana', origin: true, body: { kind: 'request', message: 'אפשר עוד מגבות?' } })
+    assert.status(res, 200); assert.equal(res.json.items.length, 1)
+    assert.deepEqual(alerts('staff.feedback').map((n) => n.staff_id).sort(), [ID.owner, ID.dev].sort())
+    assert.equal((await live().call('/api/staff/feedback', { as: 'itai' })).json.items.length, 0, 'another employee does not see it')
+    const inbox = await live().call('/api/owner/staff-feedback', { as: 'dev' })
+    assert.equal(inbox.json.items[0].message, 'אפשר עוד מגבות?')
+    assert.status(await live().call('/api/owner/staff-feedback', { method: 'PATCH', as: 'owner', origin: true, body: { id: inbox.json.items[0].id, status: 'done' } }), 200)
+    assert.deepEqual(alerts('feedback.handled').map((n) => n.staff_id), [ID.dana])
+  })
+  // The owner's switches against the real server: off means off in the APIs and the pages too, and back on brings everything back.
+  stage.test('switches', 'כיבוי סידור העבודה והצ׳קליסטים: העובדים לא מגיעים אליהם בשום דרך, הבעלים כן, והפעלה מחזירה הכול', 'security', async () => { fresh()
+    const flip = (feature, enabled, as = 'owner') => live().call('/api/owner/features', { method: 'PATCH', as, origin: true, body: { feature, enabled } })
+    const open = async (url, as) => { const r = await live().call(url, { as }); return { r, moved: (r.status >= 300 && r.status < 400) || /NEXT_REDIRECT/.test(r.text) } }
+    try {
+      assert.status(await flip('schedule', false), 200)
+      const last = await flip('checklists', false)
+      assert.deepEqual(last.json.features, { schedule: false, checklists: false })
+      for (const url of ['/staff/schedule', '/staff/checklists']) assert.ok((await open(url, 'dana')).moved, `an employee still gets ${url}`)
+      assert.status(await live().call('/api/checklists', { as: 'dana' }), 403)
+      assert.ok(!(await open('/owner/schedule', 'owner')).moved, 'the owner can still prepare the schedule')
+      const home = await live().call('/staff', { as: 'dana' })
+      assert.ok(home.text.includes('דיווח על חוסרים'), 'the shortages card')
+      assert.notMatch(home.text.replace(/<script[\s\S]*?<\/script>/g, ''), /המשמרת הבאה שלך|מי במשמרת|צ׳קליסט|סידור עבודה/, 'the employee home mentions a part that is off')
+    } finally { await flip('schedule', true); await flip('checklists', true) }
+    assert.ok(!(await open('/staff/schedule', 'dana')).moved, 'the schedule is back')
+  })
+  stage.test('branch-listed', 'סניף שלא נפתח ללקוחות: עובד לצוות, לא מופיע ברשימה הציבורית, ורק הבעלים פותח אותו', 'security', async () => { fresh()
+    const maor = live().db('branches').find((b) => b.slug === 'maor')
+    const set = (as, publicListed) => live().call('/api/owner/branches', { method: 'PATCH', as, origin: true, body: { branchId: maor.id, publicListed } })
+    try {
+      assert.status(await set('gm', false), 403)
+      assert.status(await set('owner', false), 200)
+      assert.equal(maor.public_listed, false)
+      const listed = await live().call('/api/branches')
+      assert.ok(!listed.text.includes('maor'), 'still in the public list'); assert.ok(listed.text.includes('givat-haviva'))
+      assert.ok((await live().call('/owner/shortages', { as: 'owner' })).text.includes('מאור'), 'the staff side lost the branch')
+    } finally { await set('owner', true) }
+    assert.ok((await live().call('/api/branches')).text.includes('maor'), 'back in the list')
+  })
   return stage
 }

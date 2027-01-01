@@ -1,3 +1,5 @@
+import { detectNativeApp } from '@/lib/staff/gate-rules'
+
 // Client-side Web Push mechanics for the customer order-tracking page.
 // Kept separate from NotificationPrimer.tsx's UI/state so the "how" (SW
 // registration, VAPID key conversion, subscribe/unsubscribe requests) is
@@ -18,6 +20,11 @@ export function isIosDevice(): boolean {
   const isIphoneOrIpod = /iPhone|iPod/.test(ua)
   const isIpad = /iPad/.test(ua) || (/Macintosh/.test(ua) && typeof document !== 'undefined' && 'ontouchend' in document)
   return isIphoneOrIpod || isIpad
+}
+
+/** Our own store app (native/): Web Push does not exist there, and there is nothing to install. */
+export function isNativeApp(): boolean {
+  return typeof navigator !== 'undefined' && detectNativeApp(navigator.userAgent || '')
 }
 
 export function isStandaloneDisplay(): boolean {

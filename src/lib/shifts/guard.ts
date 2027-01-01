@@ -14,6 +14,7 @@ import { Unauthorized, Forbidden } from '@/lib/http/errors'
 import type { StaffRow } from '@/lib/owner/guard'
 import { canBrowsePublishedSchedule, canDelegateSchedule, canManageSchedule, canViewSchedule } from '@/lib/shifts/access'
 import { resolveStaffIdentity } from '@/lib/staff/session'
+import { requireFeatureApi } from '@/lib/features/server'
 
 type Resolved = { staff: StaffRow | null; scheduleManagers: string[]; quick: boolean }
 
@@ -22,6 +23,8 @@ async function resolve(branchId: string): Promise<Resolved> {
   const identity = await resolveStaffIdentity()
   if (!identity) return { staff: null, scheduleManagers: [], quick: false }
   if (identity.via !== 'google' || identity.quick) throw Forbidden('כדי להשתמש בלוח המשמרות צריך להתחבר עם Google')
+  // The owner's switch (/owner/app): while the schedule is off only owners and the developer reach it, whoever asks.
+  await requireFeatureApi(identity, 'schedule')
   const { data: settings } = await service.from('shift_settings').select('schedule_managers').eq('branch_id', branchId).maybeSingle()
   return { staff: identity as StaffRow, scheduleManagers: (settings?.schedule_managers as string[]) ?? [], quick: identity.quick }
 }

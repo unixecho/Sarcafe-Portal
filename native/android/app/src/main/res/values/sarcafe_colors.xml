@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the staff app's own dark ground: behind the status bar, the navigation bar and the opening screen -->
+    <color name="sarcafe_ground">#110B08</color>
+</resources>

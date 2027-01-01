@@ -19,12 +19,12 @@ export const NUDGE_COOKIE = 'sarcafe_theme_ack'
 export const THEME_ROW_ID = 'theme-row'
 
 /** `swatch` is only for the small colour dots in the notice and the picker: the ground and the accent of each look. */
-export type ThemeInfo = { id: StaffTheme; name: string; blurb: string; mode: 'dark' | 'light'; swatch: { ground: string; accent: string } }
+export type ThemeInfo = { id: StaffTheme; name: string; blurb: string; /** the words when the schedule or the checklists are off (lib/features) */ quietBlurb?: string; quietName?: string; mode: 'dark' | 'light'; swatch: { ground: string; accent: string } }
 
 export const THEMES: readonly ThemeInfo[] = [
-  { id: 'neon', name: 'ניאון קלאסי', blurb: 'כהה וחם עם זוהר כתום. כרטיס המשמרת מאיר.', mode: 'dark', swatch: { ground: '#110b08', accent: '#ff7a45' } },
+  { id: 'neon', name: 'ניאון קלאסי', blurb: 'כהה וחם עם זוהר כתום. כרטיס המשמרת מאיר.', quietBlurb: 'כהה וחם עם זוהר כתום.', mode: 'dark', swatch: { ground: '#110b08', accent: '#ff7a45' } },
   { id: 'glass', name: 'זכוכית', blurb: 'כרטיסי זכוכית מעומעמת על רקע של עגלה בלילה.', mode: 'dark', swatch: { ground: '#2b1a12', accent: '#ff9566' } },
-  { id: 'pass', name: 'כרטיס משמרת', blurb: 'המשמרת כמו כרטיס טיסה: מספרים, קווים וצ׳קליסטים ממוספרים.', mode: 'dark', swatch: { ground: '#0c0907', accent: '#ff7a45' } },
+  { id: 'pass', name: 'כרטיס משמרת', blurb: 'המשמרת כמו כרטיס טיסה: מספרים, קווים וצ׳קליסטים ממוספרים.', quietName: 'כרטיס טיסה', quietBlurb: 'כהה וחד, עם קווים ומספרים כמו בכרטיס טיסה.', mode: 'dark', swatch: { ground: '#0c0907', accent: '#ff7a45' } },
   { id: 'crema', name: 'קרמה ליום', blurb: 'בהיר וחד, נקרא מצוין בשמש. מסגרות עבות וכתום.', mode: 'light', swatch: { ground: '#f4ead9', accent: '#f4601f' } },
   { id: 'latte', name: 'לאטה בלוסם', blurb: 'ורוד של לאטה, עגול ורך, עם לב קטן של קפה.', mode: 'light', swatch: { ground: '#fbece6', accent: '#e45f87' } },
 ]

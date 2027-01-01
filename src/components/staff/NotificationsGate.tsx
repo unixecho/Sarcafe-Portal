@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { BellRing, Check, Copy, Download, Share, Smartphone } from 'lucide-react'
+import { useFeatures } from '@/components/app/FeaturesContext'
 import LogoMark from '@/components/LogoMark'
 import SignOutButton from '@/components/SignOutButton'
 import { haptic } from '@/lib/haptics'
-import { enablePush, isPushSupported, isStandaloneDisplay, reconcilePush, sessionPushRegistrar, type PushRegistrar } from '@/lib/push/client'
+import { enablePush, isNativeApp, isPushSupported, isStandaloneDisplay, reconcilePush, sessionPushRegistrar, type PushRegistrar } from '@/lib/push/client'
 import {
   GATE_RECHECK_MS, GATE_SKIP_KEY, detectInAppBrowser, detectPlatform, gateAppliesTo, gateStep, stepRows,
   type GateEnv, type GateMode, type Platform,
@@ -50,7 +51,7 @@ const BLOCKED: Record<Platform, string> = {
 function quickEnv(): GateEnv {
   const platform = detectPlatform(navigator.userAgent, navigator.platform, navigator.maxTouchPoints)
   const permission: GateEnv['permission'] = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
-  return { platform, standalone: isStandaloneDisplay(), inAppBrowser: detectInAppBrowser(navigator.userAgent, platform), pushSupported: isPushSupported(), permission, subscribed: permission === 'granted' ? 'unknown' : 'no' }
+  return { platform, native: isNativeApp(), standalone: isStandaloneDisplay(), inAppBrowser: detectInAppBrowser(navigator.userAgent, platform), pushSupported: isPushSupported(), permission, subscribed: permission === 'granted' ? 'unknown' : 'no' }
 }
 
 async function readEnv(registrar: PushRegistrar): Promise<GateEnv> {
@@ -61,7 +62,7 @@ async function readEnv(registrar: PushRegistrar): Promise<GateEnv> {
   // Granted but not filed yet (a wiped worker, a rotated key, another person's phone): file it. No prompt is involved.
   const ready = pushSupported && permission === 'granted' && (standalone || platform === 'desktop')
   const subscribed: GateEnv['subscribed'] = ready ? await reconcilePush(registrar) : 'no'
-  return { platform, standalone, inAppBrowser: detectInAppBrowser(navigator.userAgent, platform), pushSupported, permission, subscribed }
+  return { platform, native: isNativeApp(), standalone, inAppBrowser: detectInAppBrowser(navigator.userAgent, platform), pushSupported, permission, subscribed }
 }
 
 export type GateState = {
@@ -127,6 +128,7 @@ export function useGate(registrar: PushRegistrar, active = true): GateState {
 
 /** The screen. `extra` is the wizard's own note (copy the link); `skip` and `signOut` are for the staff pages. */
 export function GateScreen({ gate, intro, extra, skip, signOut, hard }: { gate: GateState; intro?: ReactNode; extra?: ReactNode; skip?: () => void; signOut?: boolean; hard?: boolean }) {
+  const { features } = useFeatures()
   const { env, busy, failed, canPrompt, turnOn, install, recheck } = gate
   // The artwork and its shade belong to every state of the screen, so the page never flashes from one ground to another.
   const ground = (<><div className="gate-scene" aria-hidden="true" /><div className="gate-shade" aria-hidden="true" /></>)
@@ -158,7 +160,7 @@ export function GateScreen({ gate, intro, extra, skip, signOut, hard }: { gate: 
               {hard && <p className="gate-note">אם הטלפון שלכם פשוט לא יכול לקבל התראות, פנו למנהל/ת: אפשר לאשר לכם כניסה בלי התראות מדף הצוות.</p>}
             </>
           ) : (
-            <p className="gate-lede">{intro ?? 'כדי לעבוד עם Sarcafe צריך לקבל התראות: שינוי בסידור, תזכורת לפני משמרת, צ׳קליסט שמחכה, החלפת משמרת. בלי זה לא תדעו מה קורה, ולכן הצוות נפתח רק אחרי שני הצעדים:'}</p>
+            <p className="gate-lede">{intro ?? (!features.schedule ? 'כדי לעבוד עם Sarcafe צריך לקבל התראות: חוסר שהגיע, הודעה מהמנהלים, תשובה לפנייה. הצוות נפתח אחרי שני הצעדים:' : 'כדי לעבוד עם Sarcafe צריך לקבל התראות: שינוי בסידור, תזכורת לפני משמרת, צ׳קליסט שמחכה, החלפת משמרת. בלי זה לא תדעו מה קורה, ולכן הצוות נפתח רק אחרי שני הצעדים:')}</p>
           )}
         </header>
 
@@ -246,6 +248,7 @@ export default function NotificationsGate({ mode, children }: { mode: GateMode; 
 
 /** The wizard's first step: the same gate, with the invite link as the identity. Calls `onReady` once the device can be told things. */
 export function SetupGate({ registrar, extra, onReady }: { registrar: PushRegistrar; extra?: ReactNode; onReady: () => void }) {
+  const { features } = useFeatures()
   const gate = useGate(registrar)
   const done = gate.env ? gateStep(gate.env) === 'done' : false
   const fired = useRef(false)
@@ -253,5 +256,5 @@ export function SetupGate({ registrar, extra, onReady }: { registrar: PushRegist
     if (done && !fired.current) { fired.current = true; onReady() }
   }, [done, onReady])
   if (done) return null
-  return <GateScreen gate={gate} extra={extra} intro="לפני שמתחילים בהגדרת החשבון: מוסיפים את Sarcafe למסך הבית ומפעילים התראות. בלי זה אי אפשר להמשיך, כי כך תדעו על משמרות, צ׳קליסטים והחלפות:" />
+  return <GateScreen gate={gate} extra={extra} intro={features.schedule ? 'לפני שמתחילים בהגדרת החשבון: מוסיפים את Sarcafe למסך הבית ומפעילים התראות. בלי זה אי אפשר להמשיך, כי כך תדעו על משמרות, צ׳קליסטים והחלפות:' : 'לפני שמתחילים בהגדרת החשבון: מוסיפים את Sarcafe למסך הבית ומפעילים התראות. בלי זה אי אפשר להמשיך, כי כך תדעו על עדכונים והודעות מהמנהלים:'} />
 }

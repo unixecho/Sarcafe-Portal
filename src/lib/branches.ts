@@ -47,6 +47,8 @@ export type Branch = {
    * still build a Branch by hand (AddBranchSheet's optimistic row for a branch it just
    * created) — absent means 'permanent'. Read it through `branch.kind === 'event'`. */
   kind?: BranchKind
+  /** false: the staff work with it, the customers' portal does not list it yet */
+  publicListed?: boolean
   links: BranchLinks
   /** Owner-curated review-wall content, or null when this branch has never
    * had one saved — callers fall back to lib/reviews.ts's placeholder via

@@ -10,6 +10,7 @@ import { wallClockNow } from '@/lib/shifts/time'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { getBranches } from '@/lib/branches/server'
 import { BRANCH_COOKIE, resolveCurrentBranchSlug } from '@/lib/branches/current'
+import { requireFeaturePage } from '@/lib/features/server'
 import type { ScheduleEntry } from '@/lib/shifts/entry'
 
 // Every Google-linked employee can browse the frozen schedules of permanent
@@ -24,6 +25,7 @@ export default async function StaffSchedulePageBody({ branchSlug, entry = {} }: 
   const here = branchSlug && /^[A-Za-z0-9_-]+$/.test(branchSlug) ? `/staff/schedule/${branchSlug}` : '/staff/schedule'
   const me = await resolveStaffIdentity()
   if (!me || me.quick || me.via !== 'google') redirect(`/login?next=${here}`)
+  await requireFeaturePage(me, 'schedule')
 
   const allBranches = await getBranches({ includeEvents: true })
   const visibleBranches = allBranches.filter((branch) => branch.kind !== 'event' || branch.id === me.branch_id)

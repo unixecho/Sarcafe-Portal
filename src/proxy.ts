@@ -2,6 +2,7 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { createClient as createSupabaseJsClient } from '@supabase/supabase-js'
 import { NextResponse, type NextRequest } from 'next/server'
 import { isOp, isStaff, hasAnyMenuEditAccess } from '@/lib/staff/access'
+import { isDeveloper } from '@/lib/checklists/developer'
 import { jwtSessionId } from '@/lib/pos/quick-jwt'
 import { POS_RETURN_COOKIE, safePosReturn } from '@/lib/staff/navigation'
 import { isBranchChecklistBuilderPath, isOwnerChecklistPath, isStaffChecklistPath } from '@/lib/checklists/links'
@@ -33,11 +34,16 @@ const MENU_EDITOR_PREFIXES = [
   '/owner/pos',
   // חוסרים ופערים: the owner, or the general manager of the branch (the digest goes to them too).
   '/owner/issues',
+  // What employees reported as run out, and the list they report from: owner or general manager (and the developer, see below).
+  '/owner/shortages',
 ]
 // /owner/feedback is owner-only, not menu-edit-scoped — unsolicited public
 // correspondence, sometimes with a contact address attached, and being
 // trusted with the menu has never implied being handed that.
-const OP_ONLY_PREFIXES = ['/owner/dashboard', '/owner/staff', '/owner/checklists', '/owner/branches', '/owner/accessibility', '/owner/feedback', '/owner/intro', '/owner/waitlist', '/owner/kiosk']
+const OP_ONLY_PREFIXES = ['/owner/dashboard', '/owner/staff', '/owner/checklists', '/owner/branches', '/owner/accessibility', '/owner/feedback', '/owner/intro', '/owner/waitlist', '/owner/kiosk', '/owner/staff-feedback', '/owner/app']
+// The developer keeps the shortages catalog and reads the team's messages without being an owner (owner, 2027-01-01). Each page and API
+// behind these decides again.
+const DEVELOPER_PREFIXES = ['/owner/shortages', '/owner/staff-feedback']
 // /owner/schedule and /staff/* are gated by isStaff() only — a delegated
 // schedule manager can be any active staff member (badge might just be
 // "barista"), so neither the editor nor the op-only check applies here.
@@ -233,15 +239,16 @@ export async function proxy(request: NextRequest) {
     )
     const { data: staffRow } = await service
       .from('staff')
-      .select('role, badge, branch_id')
+      .select('role, badge, branch_id, email')
       .eq('auth_user_id', user.id)
       .eq('active', true)
       .maybeSingle()
 
+    const developerPage = matchesAny(pathname, DEVELOPER_PREFIXES) && isDeveloper(staffRow)
     const denied =
       !isStaff(staffRow) ||
-      (editorProtected && !hasAnyMenuEditAccess(staffRow)) ||
-      (opProtected && !isOp(staffRow))
+      (!developerPage && editorProtected && !hasAnyMenuEditAccess(staffRow)) ||
+      (!developerPage && opProtected && !isOp(staffRow))
     // staffProtected needs nothing beyond the isStaff() check already
     // folded into `denied` above — no additional badge/role requirement.
 

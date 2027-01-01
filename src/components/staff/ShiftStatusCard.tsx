@@ -48,7 +48,7 @@ export function ShiftStatusSkeleton() {
 }
 
 /** `status` may be the promise of it: the home page hands it over unread and the card waits inside its own Suspense. */
-export default function ShiftStatusCard({ status: given, scheduleHref, developer, codeMode = false }: { status: ShiftStatus | Promise<ShiftStatus>; scheduleHref: string; developer: boolean; codeMode?: boolean }) {
+export default function ShiftStatusCard({ status: given, scheduleHref, developer, codeMode = false, checklists = true }: { status: ShiftStatus | Promise<ShiftStatus>; scheduleHref: string; developer: boolean; codeMode?: boolean; /** false: the checklists are switched off (lib/features), so the card is about the shift alone */ checklists?: boolean }) {
   const status = typeof (given as Promise<ShiftStatus>)?.then === 'function' ? use(given as Promise<ShiftStatus>) : (given as ShiftStatus)
   const loadedAt = useRef(Date.now())
   const [, setTick] = useState(0)
@@ -58,12 +58,13 @@ export default function ShiftStatusCard({ status: given, scheduleHref, developer
     try { setSim(localStorage.getItem(SIM_KEY) === 'on') } catch { /* The test shift is a convenience; it works without storage. */ }
     return () => window.clearInterval(timer)
   }, [])
+  const quiet = !checklists
   const now: WallClock = advanceClock(status.serverNow, Date.now() - loadedAt.current)
   // The server picked "current"/"next" at render time; keep that honest as the minutes pass.
   const known = [status.current, status.next].filter((shift): shift is ShiftBrief => shift !== null)
   const running = known.find((shift) => shiftStartAbs(timesOf(shift)) <= clockAbs(now) && clockAbs(now) < shiftEndAbs(timesOf(shift))) ?? null
   // Closing the place takes time after the shift ends: it stays "current" while a checklist is waiting and the grace lasts.
-  const winding = known.find((shift) => shiftEndAbs(timesOf(shift)) <= clockAbs(now) && clockAbs(now) < shiftEndAbs(timesOf(shift)) + END_GRACE_MINUTES && shift.checklists.some(waiting)) ?? null
+  const winding = known.find((shift) => shiftEndAbs(timesOf(shift)) <= clockAbs(now) && clockAbs(now) < shiftEndAbs(timesOf(shift)) + END_GRACE_MINUTES && !quiet && shift.checklists.some(waiting)) ?? null
   const current = running ?? winding
   const next = known.find((shift) => shift !== current && shiftStartAbs(timesOf(shift)) > clockAbs(now)) ?? null
 
@@ -72,9 +73,9 @@ export default function ShiftStatusCard({ status: given, scheduleHref, developer
     try { localStorage.setItem(SIM_KEY, on ? 'on' : 'off') } catch { /* see above */ }
   }
 
-  if (current) return <OnShift shift={current} now={now} scheduleHref={scheduleHref} codeMode={codeMode} />
+  if (current) return <OnShift quiet={quiet} shift={current} now={now} scheduleHref={scheduleHref} codeMode={codeMode} />
 
-  if (developer && sim) {
+  if (developer && sim && !quiet) {
     return (
       <section className="app-shiftcard app-shiftcard--live app-shiftcard--dev" aria-label="משמרת בדיקה">
         <div className="app-shiftcard__head">
@@ -90,7 +91,7 @@ export default function ShiftStatusCard({ status: given, scheduleHref, developer
     )
   }
 
-  if (next) return <Upcoming shift={next} now={now} scheduleHref={scheduleHref} developer={developer} codeMode={codeMode} onSim={() => toggleSim(true)} />
+  if (next) return <Upcoming quiet={quiet} shift={next} now={now} scheduleHref={scheduleHref} developer={developer} codeMode={codeMode} onSim={() => toggleSim(true)} />
 
   return (
     <section className="app-shiftcard" aria-label="סטטוס משמרת">
@@ -99,14 +100,14 @@ export default function ShiftStatusCard({ status: given, scheduleHref, developer
         <span className="app-shiftcard__copy"><small>סטטוס משמרת</small><strong>אין משמרת קרובה בלוח שפורסם</strong><span>פתיחת לוח המשמרות והבקשות</span></span>
         <ChevronLeft size={19} aria-hidden="true" className="app-row__chevron" />
       </Link>
-      <p className="app-shiftcard__note app-shiftcard__note--lock"><Lock size={14} aria-hidden="true" /><span>אין צ׳קליסט זמין: אין משמרת קרובה בלוח שפורסם.</span></p>
+      {!quiet && <p className="app-shiftcard__note app-shiftcard__note--lock"><Lock size={14} aria-hidden="true" /><span>אין צ׳קליסט זמין: אין משמרת קרובה בלוח שפורסם.</span></p>}
       {codeMode && <p className="app-shiftcard__note">{CODE_NOTE}</p>}
-      {developer && <div className="app-shiftcard__actions"><button type="button" className="app-shiftcard__cta press" onClick={() => toggleSim(true)}><Beaker size={18} aria-hidden="true" />כניסה למשמרת בדיקה</button></div>}
+      {developer && !quiet && <div className="app-shiftcard__actions"><button type="button" className="app-shiftcard__cta press" onClick={() => toggleSim(true)}><Beaker size={18} aria-hidden="true" />כניסה למשמרת בדיקה</button></div>}
     </section>
   )
 }
 
-function OnShift({ shift, now, scheduleHref, codeMode }: { shift: ShiftBrief; now: WallClock; scheduleHref: string; codeMode: boolean }) {
+function OnShift({ quiet, shift, now, scheduleHref, codeMode }: { quiet: boolean; shift: ShiftBrief; now: WallClock; scheduleHref: string; codeMode: boolean }) {
   const left = shiftEndAbs(timesOf(shift)) - clockAbs(now)
   const ended = left <= 0
   const pending = shift.checklists.filter(waiting)
@@ -131,8 +132,8 @@ function OnShift({ shift, now, scheduleHref, codeMode }: { shift: ShiftBrief; no
           <span className="app-shiftprog__ends"><span>{shift.startTime}</span><span>{shift.endTime}</span></span>
         </div>
       )}
-      {!shift.checklists.some((item) => !item.dismissed) && <p className="app-shiftcard__note app-shiftcard__note--lock"><Lock size={14} aria-hidden="true" /><span>אין צ׳קליסט זמין למשמרת הזו.</span></p>}
-      {shift.checklists.some((item) => !item.dismissed) && (
+      {!quiet && !shift.checklists.some((item) => !item.dismissed) && <p className="app-shiftcard__note app-shiftcard__note--lock"><Lock size={14} aria-hidden="true" /><span>אין צ׳קליסט זמין למשמרת הזו.</span></p>}
+      {!quiet && shift.checklists.some((item) => !item.dismissed) && (
         <div className="app-shiftcard__actions">
           {shift.checklists.filter((item) => !item.dismissed).map((item) => {
             if (item.status === 'submitted') return <span key={item.id} className="app-shiftcard__done"><CheckCircle2 size={18} aria-hidden="true" />צ׳קליסט {item.kindLabel} נשלח</span>
@@ -169,7 +170,7 @@ function ScheduleRow({ href }: { href: string }) {
   )
 }
 
-function Upcoming({ shift, now, scheduleHref, developer, codeMode, onSim }: { shift: ShiftBrief; now: WallClock; scheduleHref: string; developer: boolean; codeMode: boolean; onSim: () => void }) {
+function Upcoming({ quiet, shift, now, scheduleHref, developer, codeMode, onSim }: { quiet: boolean; shift: ShiftBrief; now: WallClock; scheduleHref: string; developer: boolean; codeMode: boolean; onSim: () => void }) {
   const times = timesOf(shift)
   const minutes = shiftStartAbs(times) - clockAbs(now)
   const soon = minutes <= 24 * 60
@@ -185,7 +186,7 @@ function Upcoming({ shift, now, scheduleHref, developer, codeMode, onSim }: { sh
         </span>
         <ChevronLeft size={19} aria-hidden="true" className="app-row__chevron" />
       </Link>
-      {soon && pending.length > 0 && (
+      {!quiet && soon && pending.length > 0 && (
         <div className="app-shiftcard__actions">
           {pending.map((item) => (
             <button key={item.id} type="button" className="app-shiftcard__cta app-shiftcard__cta--locked" disabled aria-disabled="true">
@@ -194,11 +195,11 @@ function Upcoming({ shift, now, scheduleHref, developer, codeMode, onSim }: { sh
           ))}
         </div>
       )}
-      {!soon && <p className="app-shiftcard__note app-shiftcard__note--lock"><Lock size={14} aria-hidden="true" /><span>הצ׳קליסטים יהיו זמינים ביום המשמרת.</span></p>}
-      {soon && pending.length === 0 && <p className="app-shiftcard__note app-shiftcard__note--lock"><Lock size={14} aria-hidden="true" /><span>אין צ׳קליסט שממתין למשמרת הזו.</span></p>}
+      {!quiet && !soon && <p className="app-shiftcard__note app-shiftcard__note--lock"><Lock size={14} aria-hidden="true" /><span>הצ׳קליסטים יהיו זמינים ביום המשמרת.</span></p>}
+      {!quiet && soon && pending.length === 0 && <p className="app-shiftcard__note app-shiftcard__note--lock"><Lock size={14} aria-hidden="true" /><span>אין צ׳קליסט שממתין למשמרת הזו.</span></p>}
       <ScheduleRow href={scheduleHref} />
       {codeMode && <p className="app-shiftcard__note">{CODE_NOTE}</p>}
-      {developer && <div className="app-shiftcard__actions"><button type="button" className="app-shiftcard__cta press" onClick={onSim}><Beaker size={18} aria-hidden="true" />כניסה למשמרת בדיקה</button></div>}
+      {developer && !quiet && <div className="app-shiftcard__actions"><button type="button" className="app-shiftcard__cta press" onClick={onSim}><Beaker size={18} aria-hidden="true" />כניסה למשמרת בדיקה</button></div>}
     </section>
   )
 }

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { apiRoute, ApiError, BadRequest, Forbidden, NotFound } from '@/lib/http/errors'
 import { requireAnyMenuEditor, requireMenuEditor } from '@/lib/owner/guard'
 import { canEditMenu } from '@/lib/staff/access'
+import { requireFeatureApi } from '@/lib/features/server'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { loadShortageReport, ISSUE_REPORT_DAYS, GAP_REPORT_DAYS } from '@/lib/checklists/issues-server'
 
@@ -19,6 +20,7 @@ export const GET = apiRoute(async (request: NextRequest) => {
   // Who is asking first (a signed-out caller learns nothing about which branches exist), then the branch: a failed read is
   // "unavailable" (503), never "not found".
   const me = await requireAnyMenuEditor()
+  await requireFeatureApi(me, 'checklists')
   const slug = request.nextUrl.searchParams.get('branch')
   if (!slug) throw BadRequest('בחרו סניף.')
   const service = createServiceRoleClient()
@@ -36,6 +38,7 @@ export const GET = apiRoute(async (request: NextRequest) => {
 export const POST = apiRoute(async (request: NextRequest) => {
   const body = bodySchema.parse(await request.json())
   const actor = await requireMenuEditor(body.branchId)
+  await requireFeatureApi(actor, 'checklists')
   const service = createServiceRoleClient()
   const { data: branch } = await service.from('branches').select('id').eq('id', body.branchId).eq('active', true).maybeSingle()
   if (!branch) throw NotFound('הסניף לא נמצא.')

@@ -156,6 +156,8 @@ const patchSchema = z.object({
   branchId: z.guid(),
   links: linksSchema.optional(),
   reviews: reviewsSchema.optional(),
+  // Opening a branch to customers (the portal's list) is the owner's call alone, unlike its links.
+  publicListed: z.boolean().optional(),
 })
 
 const LINK_COLUMNS: Record<string, string> = {
@@ -175,8 +177,10 @@ export const PATCH = apiRoute(async (request: Request) => {
   if (!branch) throw NotFound('Branch not found.')
 
   await requireMenuEditor(body.branchId)
+  if (body.publicListed !== undefined) await requireOwner()
 
   const updates: Record<string, unknown> = {}
+  if (body.publicListed !== undefined) updates.public_listed = body.publicListed
   if (body.links) {
     for (const [key, value] of Object.entries(body.links)) {
       if (value === undefined) continue

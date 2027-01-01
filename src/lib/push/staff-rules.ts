@@ -158,7 +158,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
  *  an owner or an employee reads the title as written. */
 export type AlertAudience = 'developer' | 'owner' | 'employee'
 /** Management alerts: the checklist escalation and the morning report, and everything that waits for a manager's decision. */
-const OWNER_KINDS = new Set(['checklist.gap', 'issues.digest', 'club.signup', 'poll.vote', 'schedule.unreachable', ...MANAGER_KINDS])
+const OWNER_KINDS = new Set(['checklist.gap', 'issues.digest', 'club.signup', 'poll.vote', 'schedule.unreachable', 'stock.report', 'staff.feedback', ...MANAGER_KINDS])
 /** Two kinds are written for BOTH the person a request or swap concerns ("הבקשה שלך בוטלה") and for the managers
  *  ("דנה ביטל/ה בקשה להצטרף למשמרת"), with the same `kind`. The title is what tells the two copies apart. */
 const BOTH_COPIES = new Set(['request.cancelled', 'swap.cancelled'])
@@ -199,6 +199,10 @@ export function pushPathFor(kind: string, link: Record<string, unknown> | null, 
   if (typeof url === 'string' && /^\/(?!\/)[A-Za-z0-9/_\-?=&%.]*$/.test(url)) return url
   if (kind === 'checklist.gap') return '/owner/checklists'
   if (kind === 'issues.digest') return '/owner/issues'
+  if (kind === 'stock.report') return '/owner/shortages'
+  if (kind === 'stock.resolved') return '/staff/shortages'
+  if (kind === 'staff.feedback') return '/owner/staff-feedback'
+  if (kind === 'feedback.handled') return '/staff/feedback'
   if (kind.startsWith('checklist.')) return '/staff/checklists'
   if (kind === 'requests.open' || kind === 'requests.closing') return '/staff/schedule?tab=availability'
   // The owner's answer to a day off lands where the person asked for it (a manager's own copy of timeoff.new is handled below).

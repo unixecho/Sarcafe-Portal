@@ -11,13 +11,14 @@ import { browserPath } from '../stages/checks.mjs'
 import { clockEnv, clockOffset, browserClockScript, setClock as setQaClock, nowIso } from '../lib/clock.mjs'
 
 const require = createRequire(import.meta.url)
-export const STANDIN_PORT = 54399
+// below 49152: Windows reserves random blocks above it (2027-01-01: 54338-54437, "listen EACCES")
+export const STANDIN_PORT = 44399
 export const APP_PORT = 3399
 export const SECRETS = { CRON_SECRET: 'qa-cron-secret-0123456789', QA_REPORT_SECRET: 'qa-report-secret-0123456789', KIOSK_SIGNUP_KEY: 'qa-kiosk-key-0123456789' }
 // GitHub's token signer, played by the stand-in (lib/qa/auth.ts reads <issuer>/.well-known/jwks): tests sign with signToken()
-export const OIDC_ISSUER = `http://127.0.0.1:54399/__qa`
+export const OIDC_ISSUER = `http://127.0.0.1:${STANDIN_PORT}/__qa`
 
-const SKIP = new Set(['node_modules', '.next', '.git', 'qa', '.vercel'])
+const SKIP = new Set(['node_modules', '.next', '.git', 'qa', '.vercel', 'native'])
 function copyTree(from, to, top = true) {
   fs.mkdirSync(to, { recursive: true })
   for (const e of fs.readdirSync(from, { withFileTypes: true })) {
@@ -103,8 +104,8 @@ export async function startLive(root, { log = console.log, reuseBuild = false } 
   /** A browser page as someone. `askBranch: true` keeps the once-per-login "which branch?" sheet; by default it was already answered. */
   // `iphone: true` gives the page an iPhone's safe areas (59 px under the status bar and notch, 34 px over the home indicator), as
   // on a real phone with viewport-fit=cover. Plain Chromium has none, which is how a top bar sitting 59 px over the first card was missed.
-  async function page(who, { width = 390, height = 844, theme, reducedMotion = 'no-preference', askBranch = false, iphone = false } = {}) {
-    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: 'he-IL', timezoneId: 'Asia/Jerusalem', reducedMotion })
+  async function page(who, { width = 390, height = 844, theme, reducedMotion = 'no-preference', askBranch = false, iphone = false, userAgent } = {}) {
+    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: 'he-IL', timezoneId: 'Asia/Jerusalem', reducedMotion, ...(userAgent ? { userAgent } : {}) })
     // the browser keeps the QA clock too (the server renders "today" and the page hydrates it: both must agree)
     if (clockOffset()) await context.addInitScript({ content: browserClockScript() })
     // The install sheet ("add to the home screen", shown once in a plain browser) is marked as seen, so it does not cover the screen under test.

@@ -1,5 +1,5 @@
 import {
-  Accessibility, Beaker, Bell, Building2, CalendarClock, ClipboardCheck, ClipboardList, Clock, Coffee, Download, FileEdit, FileText, History, KeyRound, Link2,
+  Accessibility, Beaker, Boxes, ListPlus, MessageSquareText, MessagesSquare, PackageOpen, Settings, ToggleRight, Bell, Building2, CalendarClock, ClipboardCheck, ClipboardList, Clock, Coffee, Download, FileEdit, FileText, History, KeyRound, Link2,
   ListChecks, LogOut, Megaphone, MessageCircle, MonitorSmartphone, PackageX, Palette, QrCode, Receipt, Repeat, ShoppingBag, Sparkles, Star, Tablet,
   TriangleAlert, UserPlus, UserRound, Users, UsersRound, Wrench, type LucideIcon,
 } from 'lucide-react'
@@ -12,6 +12,7 @@ export const TOOL_ICONS: Record<string, LucideIcon> = {
   'export-waitlist': Download, kiosk: MonitorSmartphone, 'kiosk-poll': QrCode, links: Link2, audit: History, intro: Sparkles, a11y: Accessibility,
   branches: Building2, 'my-schedule': CalendarClock, constraints: Clock, swap: Repeat, 'checklist-open': ListChecks, 'checklist-close': ClipboardCheck,
   'report-issue': Wrench, workshop: Coffee, profile: UserRound, payslip: FileText, 'login-code': KeyRound, look: Palette, push: Bell, signout: LogOut,
-  'dev-mode': Beaker, 'qa-review': ClipboardCheck, 'dev-alerts': Bell,
+  shortages: Boxes, 'stock-catalog': ListPlus, 'shortages-report': PackageOpen, 'staff-feedback': MessagesSquare, 'send-feedback': MessageSquareText,
+  settings: Settings, 'app-parts': ToggleRight, 'dev-mode': Beaker, 'qa-review': ClipboardCheck, 'dev-alerts': Bell,
 }
 export const toolIcon = (id: string): LucideIcon => TOOL_ICONS[id] ?? ClipboardList
