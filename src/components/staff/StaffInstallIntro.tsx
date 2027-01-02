@@ -28,7 +28,9 @@ export default function StaffInstallIntro() {
     setIos(/iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1))
     let seen = false
     try { seen = localStorage.getItem(STORAGE_KEY) === 'seen' } catch { /* Installation help remains available without device storage. */ }
-    if (!standalone && !seen) setOpen(true)
+    // Never over the invitation page: it has its own install step, and this sheet's "go to the home page" led people out of their link
+    // and into the sign-in page (2027-01-02).
+    if (!standalone && !seen && window.location.pathname !== '/staff/onboarding') setOpen(true)
     const prompt = (event: Event) => { event.preventDefault(); setPromptEvent(event as InstallPromptEvent) }
     const complete = () => { setInstalled(true); setOpen(false); setPromptEvent(null) }
     const show = () => { setOpen(true); setError(null) }

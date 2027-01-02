@@ -8,12 +8,12 @@ import { STAFF_AVATARS } from '@/lib/staff/avatar'
 import { NAME_MAX, normalizePhone, suggestEmoji } from '@/lib/staff/profile'
 
 // The wizard's "my details" step: name, phone and avatar emoji. It opens filled in with what the owner typed and an emoji
-// already suggested, so "המשך" alone is enough; "דילוג" keeps everything as it is. Saves through PATCH /api/staff/profile,
+// already suggested, so "המשך" alone is enough. It is shown only when something is missing (detailsKnown). Saves through PATCH /api/staff/profile,
 // which edits only this person's own row.
-export default function StaffProfileStep({ firstName, lastName, emoji: initialEmoji = null, onDone }: { firstName: string; lastName: string; emoji?: string | null; onDone: () => void }) {
+export default function StaffProfileStep({ firstName, lastName, phone: initialPhone = null, emoji: initialEmoji = null, onDone }: { firstName: string; lastName: string; phone?: string | null; emoji?: string | null; onDone: () => void }) {
   const [first, setFirst] = useState(firstName)
   const [last, setLast] = useState(lastName)
-  const [phone, setPhone] = useState('')
+  const [phone, setPhone] = useState(initialPhone ?? '')
   // The emoji the owner's roster already gave this person (random at creation); a suggestion only when there is none.
   const [emoji, setEmoji] = useState<string>(() => initialEmoji ?? suggestEmoji([]))
   const [busy, setBusy] = useState(false)
@@ -21,16 +21,18 @@ export default function StaffProfileStep({ firstName, lastName, emoji: initialEm
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => { headingRef.current?.focus({ preventScroll: true }) }, [])
 
-  const phoneBad = phone.trim() !== '' && normalizePhone(phone) === null
+  // Only a number the person changed is checked and sent: the one the owner saved is never erased or refused here.
+  const phoneChanged = phone.trim() !== (initialPhone ?? '').trim()
+  const phoneBad = phoneChanged && phone.trim() !== '' && normalizePhone(phone) === null
 
   async function save(event: FormEvent) {
     event.preventDefault()
     if (busy || !first.trim() || phoneBad) return
     setBusy(true); setError(null)
     try {
-      const response = await fetch('/api/staff/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ firstName: first, lastName: last, phone: phone.trim() ? phone : null, emoji }) })
+      const response = await fetch('/api/staff/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ firstName: first, lastName: last, ...(phoneChanged ? { phone: phone.trim() ? phone : null } : {}), emoji }) })
       const payload = await response.json().catch(() => null)
-      if (!response.ok) throw new Error(messageOf(payload, 'לא הצלחנו לשמור. נסו שוב או דלגו.'))
+      if (!response.ok) throw new Error(messageOf(payload, 'לא הצלחנו לשמור. נסו שוב.'))
       haptic('impact')
       onDone()
     } catch (failure) {
@@ -60,7 +62,8 @@ export default function StaffProfileStep({ firstName, lastName, emoji: initialEm
       </fieldset>
       {error && <InlineError>{error}</InlineError>}
       <div className="ob-actions">
-        <button type="button" className="sch-btn press" disabled={busy} onClick={onDone}>דילוג</button>
+        {/* not a skip: only after a save failed, so a fault on our side never holds a person here */}
+        {error && <button type="button" className="sch-btn press" disabled={busy} onClick={onDone}>המשך בלי לשמור</button>}
         <button type="submit" className="sch-btn sch-btn--primary press" style={{ flex: 1 }} disabled={busy || !first.trim() || phoneBad}>{busy ? 'שומר…' : 'שמירה והמשך'}</button>
       </div>
     </form>

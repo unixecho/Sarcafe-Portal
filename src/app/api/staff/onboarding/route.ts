@@ -6,6 +6,7 @@ import { createServerSupabaseClient, createServiceRoleClient } from '@/lib/supab
 import { EMPLOYEE_SESSION_COOKIE, requireStaffIdentity, resolveStaffIdentity } from '@/lib/staff/session'
 import { credentialRoute, limitInvitation, newToken, ONBOARDING_HEADERS, setLinkCookie, tokenHash } from '@/lib/staff/invitations'
 import { staffDisplayName } from '@/lib/shifts/names'
+import { parseTheme } from '@/lib/staff/theme'
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
 const subscription = z
@@ -39,12 +40,25 @@ async function staffOfInvite(service: Service, linkToken: string): Promise<strin
   return invitation.staff_id as string
 }
 
+/** What the owner (or the person, earlier) already filled in, so the walk shows it and never asks for it again. Each newer column is
+ *  tolerated missing: a failed read only means the step is asked. `onboardingDone` is then true: nobody is sent into the walk by a fault. */
+async function knownAbout(service: Service, staffId: string) {
+  const { data } = await service.from('staff').select('first_name, last_name, phone, avatar_emoji, onboarding_done_at, push_gate_exempt, ui_theme').eq('id', staffId).maybeSingle()
+  return {
+    firstName: (data?.first_name as string | null) ?? null,
+    lastName: (data?.last_name as string | null) ?? null,
+    phone: (data?.phone as string | null) ?? null,
+    emoji: (data?.avatar_emoji as string | null) ?? null,
+    look: parseTheme(data?.ui_theme),
+    exempt: data?.push_gate_exempt === true,
+    onboardingDone: data ? data.onboarding_done_at !== null : true,
+  }
+}
+
 export const GET = credentialRoute(async () => {
   const identity = await requireStaffIdentity(() => new ApiError(401, 'unauthorized', 'יש להתחבר כדי לקשר Google לחשבון.'))
-  // Tolerant on purpose: if the progress column is not there (a database that has not had the migration), the person is treated as done.
-  const { data: mine } = await createServiceRoleClient().from('staff').select('avatar_emoji, onboarding_done_at').eq('id', identity.id).maybeSingle()
-  const done = mine ? (mine as { onboarding_done_at?: string | null }).onboarding_done_at !== null || !('onboarding_done_at' in mine) : true
-  return NextResponse.json({ staff: { name: staffDisplayName(identity), firstName: identity.first_name, lastName: identity.last_name, employeeNo: identity.employee_no, hasGoogle: !!identity.auth_user_id, emoji: (mine?.avatar_emoji as string | null) ?? null, onboardingDone: done } }, { headers: ONBOARDING_HEADERS })
+  const known = await knownAbout(createServiceRoleClient(), identity.id)
+  return NextResponse.json({ staff: { ...known, name: staffDisplayName(identity), firstName: identity.first_name, lastName: identity.last_name, employeeNo: identity.employee_no, hasGoogle: !!identity.auth_user_id } }, { headers: ONBOARDING_HEADERS })
 })
 
 export const POST = credentialRoute(async (request: NextRequest) => {
@@ -96,9 +110,10 @@ export const POST = credentialRoute(async (request: NextRequest) => {
     if (!result?.ok) throw invalid()
     const hash = tokenHash(body.token)
     const { data: invitation } = await service.from('staff_invitations').select('staff_id').eq('token_hash', hash).maybeSingle()
-    const { data: person } = invitation ? await service.from('staff').select('employee_code, employee_no').eq('id', invitation.staff_id).maybeSingle() : { data: null }
+    const { data: person } = invitation ? await service.from('staff').select('employee_code, employee_no, first_name, onboarding_done_at, push_gate_exempt').eq('id', invitation.staff_id).maybeSingle() : { data: null }
     const employeeNo = person?.employee_code ?? (person?.employee_no == null ? String(result.employee_no ?? '') : String(person.employee_no))
-    return NextResponse.json({ staff: { name: result.name, employeeNo } }, { headers: ONBOARDING_HEADERS })
+    // A link is not proof of who is holding it yet: no phone number here, only what the first screens need.
+    return NextResponse.json({ staff: { name: result.name, firstName: person?.first_name ?? null, employeeNo, onboardingDone: !!person?.onboarding_done_at, exempt: person?.push_gate_exempt === true } }, { headers: ONBOARDING_HEADERS })
   }
 
   const sessionToken = newToken()
@@ -116,9 +131,10 @@ export const POST = credentialRoute(async (request: NextRequest) => {
   // Setup deliberately changes to this employee, even when a shared browser held Google cookies.
   await (await createServerSupabaseClient()).auth.signOut({ scope: 'local' })
   const { data: createdSession } = await service.from('staff_employee_sessions').select('staff_id').eq('token_hash', tokenHash(sessionToken)).maybeSingle()
-  const { data: person } = createdSession ? await service.from('staff').select('employee_code, employee_no, first_name, last_name, avatar_emoji').eq('id', createdSession.staff_id).maybeSingle() : { data: null }
+  const { data: person } = createdSession ? await service.from('staff').select('employee_code, employee_no').eq('id', createdSession.staff_id).maybeSingle() : { data: null }
+  const known = createdSession ? await knownAbout(service, createdSession.staff_id as string) : null
   const employeeNo = person?.employee_code ?? (person?.employee_no == null ? String(result.employee_no ?? '') : String(person.employee_no))
-  const response = NextResponse.json({ staff: { name: result.name, firstName: person?.first_name ?? null, lastName: person?.last_name ?? null, emoji: person?.avatar_emoji ?? null, employeeNo, hasGoogle: result.has_google }, ok: true }, { headers: ONBOARDING_HEADERS })
+  const response = NextResponse.json({ staff: { ...known, name: result.name, employeeNo, hasGoogle: result.has_google }, ok: true }, { headers: ONBOARDING_HEADERS })
   response.cookies.set(EMPLOYEE_SESSION_COOKIE, sessionToken, {
     httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 30 * 24 * 60 * 60,
   })

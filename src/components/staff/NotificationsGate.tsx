@@ -6,6 +6,8 @@ import { BellRing, Check, Copy, Download, Share, Smartphone } from 'lucide-react
 import { useFeatures } from '@/components/app/FeaturesContext'
 import LogoMark from '@/components/LogoMark'
 import SignOutButton from '@/components/SignOutButton'
+import StepDemo from '@/components/staff/StepDemo'
+import { installDemo } from '@/lib/staff/step-demo'
 import { haptic } from '@/lib/haptics'
 import { enablePush, isNativeApp, isPushSupported, isStandaloneDisplay, reconcilePush, sessionPushRegistrar, type PushRegistrar } from '@/lib/push/client'
 import {
@@ -182,11 +184,12 @@ export function GateScreen({ gate, intro, extra, skip, signOut, hard }: { gate: 
                   {row.key === 'install' && row.now && (
                     <>
                       <p>{env.platform === 'ios' ? 'באייפון התראות עובדות רק מהאפליקציה שעל מסך הבית.' : 'מהאפליקציה שעל מסך הבית ההתראות מגיעות גם כשהטלפון נעול.'}</p>
+                      {installDemo(env.platform) && <StepDemo id={installDemo(env.platform)!} />}
                       <ol>{platformSteps.map((text) => <li key={text}>{text}</li>)}</ol>
                       {extra}
                     </>
                   )}
-                  {row.key === 'notifications' && row.now && step === 'notifications' && <p>הקישו להפעלה ואשרו את הבקשה שהדפדפן יציג. אפשר לשנות אחר כך רק בהגדרות הטלפון.</p>}
+                  {row.key === 'notifications' && row.now && step === 'notifications' && <><StepDemo id="alerts" /><p>הקישו להפעלה ואשרו את הבקשה שהדפדפן יציג. אפשר לשנות אחר כך רק בהגדרות הטלפון.</p></>}
                   {row.key === 'notifications' && row.now && step === 'blocked' && <p>{BLOCKED[env.platform]}</p>}
                 </div>
               </li>

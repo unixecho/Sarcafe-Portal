@@ -57,8 +57,8 @@ export async function createStaffInvitation(actorId: string, staffId: string, or
   const { data, error } = await createServiceRoleClient().rpc('staff_create_invitation', { p_actor: actorId, p_staff: staffId, p_token_hash: tokenHash(token) })
   if (error) throw new ApiError(500, 'internal_error', 'לא הצלחנו ליצור קישור הזמנה. נסו שוב.')
   const result = data as { ok?: boolean; reason?: string; expires_at?: string }
-  // A new link starts the walk again (a new phone, a lost session): it is what "not finished" means. A database without the column ignores this.
-  if (result?.ok) await createServiceRoleClient().from('staff').update({ onboarding_done_at: null }).eq('id', staffId).then(() => undefined, () => undefined)
+  // `onboarding_done_at` is left alone on purpose (2027-01-02). Clearing it here sent a working employee back into the whole first-time
+  // walk the moment the owner made a link, before they even opened it. Someone who never finished still has null and resumes.
   if (!result?.ok || !result.expires_at) throw new ApiError(409, 'conflict', result?.reason === 'profile_incomplete' ? 'קודם מלאו שם פרטי, שם משפחה ומספר עובד HYP.' : 'אי אפשר ליצור קישור עבור העובד/ת הזה/ו.', { reason: result?.reason })
   return { url: `${origin}/staff/onboarding#invite=${token}`, expiresAt: result.expires_at }
 }

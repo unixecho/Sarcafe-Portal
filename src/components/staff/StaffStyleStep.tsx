@@ -9,7 +9,7 @@ import { DEFAULT_THEME, type StaffTheme } from '@/lib/staff/theme'
 import { saveTheme } from '@/lib/staff/theme-client'
 
 // The wizard's "style" step (owner, 2026-10-17): five looks, tried on the real screen as they are tapped. "שמירה והמשך" keeps the one
-// shown; "דילוג" leaves the default and the home asks again later. It is never a dead end: a failed save still lets the person go on.
+// shown, so one tap is enough. It is never a dead end: after a failed save the person can go on without it.
 export default function StaffStyleStep({ initial, onDone }: { initial: StaffTheme | null; onDone: () => void }) {
   const router = useRouter()
   const [theme, setTheme] = useState<StaffTheme>(initial ?? DEFAULT_THEME)
@@ -36,7 +36,7 @@ export default function StaffStyleStep({ initial, onDone }: { initial: StaffThem
       <ThemePicker value={theme} onSelect={(next) => { setTheme(next); setError(null) }} />
       {error && <InlineError>{error}</InlineError>}
       <div className="ob-actions">
-        <button type="button" className="sch-btn press" disabled={busy} onClick={onDone}>דילוג</button>
+        {error && <button type="button" className="sch-btn press" disabled={busy} onClick={onDone}>המשך בלי לשמור</button>}
         <button type="button" className="sch-btn sch-btn--primary press" style={{ flex: 1 }} disabled={busy} onClick={() => void keep()}>{busy ? 'שומר…' : 'שמירה והמשך'}</button>
       </div>
     </section>

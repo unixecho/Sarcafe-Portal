@@ -1,0 +1,87 @@
+/* The moving demonstrations (StepDemo.tsx). Self-contained: shown on the setup gate, the onboarding walk and the tour, in every look. */
+.sd { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 340px; margin-inline: auto; }
+.sd-phone { height: 216px; padding: 7px; border-radius: 30px; border: 1px solid var(--line-strong, var(--line)); background: color-mix(in srgb, var(--text) 9%, var(--bg)); box-sizing: border-box; }
+.sd-screen { position: relative; height: 100%; overflow: hidden; border-radius: 23px; background: var(--bg); color: var(--text); display: grid; align-items: center; animation: sd-in .32s var(--ease, ease-out) both; font-size: .86rem; line-height: 1.3; }
+.sd .sd-screen b { font-weight: 700; font-size: inherit; line-height: 1.3; }
+.sd-foot { display: flex; align-items: center; gap: 6px; min-height: 48px; }
+.sd-caption { flex: 1; min-width: 0; margin: 0 !important; display: flex; align-items: center; gap: 10px; font-size: .98rem !important; font-weight: 650; line-height: 1.4 !important; color: var(--text) !important; }
+.sd .sd-caption b { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--neon, var(--accent)); color: var(--on-neon, var(--bg)); font-size: .84rem; line-height: 1; }
+.sd-btn { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line-strong, var(--line)); border-radius: 50%; background: transparent; color: var(--text); cursor: pointer; }
+.sd-btn:focus-visible { outline: 2px solid var(--neon, var(--accent)); outline-offset: 2px; }
+
+.sd-tap { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; box-sizing: border-box; border: 2.5px solid var(--neon, var(--accent)); background: color-mix(in srgb, var(--neon, var(--accent)) 32%, transparent); pointer-events: none; z-index: 3; animation: sd-tap 1.5s .55s ease-in-out both; }
+/* the finger lands beside the words, never on them: a row's words start on the right */
+.ob-mini__row .sd-tap, .sd-row .sd-tap, .sd-sheet .sd-tap, .sd-menu .sd-tap { left: 22%; }
+.sd-hit { position: relative; display: inline-grid; place-items: center; }
+.sd-accent { color: var(--neon, var(--accent)); }
+.sd-lit { position: relative; border-color: var(--neon, var(--accent)) !important; box-shadow: inset 0 0 0 1.5px var(--neon, var(--accent)); }
+
+.sd-page { align-self: center; display: grid; justify-items: center; gap: 10px; padding-bottom: 26px; }
+.sd-page i, .sd-slide > i, .sd-doc > i { display: block; width: 62%; height: 8px; border-radius: 9px; background: color-mix(in srgb, var(--text) 16%, transparent); }
+.sd-page i + i, .sd-slide > i + i { width: 42%; }
+.sd-page { width: 100%; }
+.sd-bar { position: absolute; inset: auto 0 0; height: 50px; display: flex; align-items: center; justify-content: space-around; background: var(--bg-elev, var(--surface)); border-top: 1px solid var(--line); }
+.sd-bar .sd-hit, .sd-top .sd-hit { width: 40px; height: 40px; }
+.sd-top { position: absolute; inset: 0 0 auto; height: 46px; display: flex; align-items: center; gap: 8px; padding-inline: 12px 4px; background: var(--bg-elev, var(--surface)); border-bottom: 1px solid var(--line); }
+.sd-top > i { flex: 1; height: 24px; border-radius: 20px; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.sd-sheet, .sd-menu { position: absolute; display: grid; background: var(--bg-elev, var(--surface)); border: 1px solid var(--line-strong, var(--line)); overflow: hidden; }
+.sd-sheet { inset: auto 0 0; border-radius: 20px 20px 0 0; padding: 8px; gap: 2px; animation: sd-up .42s .1s var(--ease, ease-out) both; }
+.sd-menu { inset-block-start: 40px; inset-inline-end: 10px; width: 68%; border-radius: 16px; padding: 6px; animation: sd-in .3s .1s both; }
+.sd-sheet > span, .sd-menu > span { display: flex; align-items: center; gap: 10px; min-height: 42px; padding-inline: 12px; border-radius: 13px; }
+
+.sd-card { width: 100%; box-sizing: border-box; padding: 14px 18px; display: grid; gap: 9px; justify-items: center; text-align: center; }
+.sd-card__row { display: flex; align-items: center; gap: 12px; font-size: 1.05rem; }
+.sd-cta { min-height: 42px; padding-inline: 24px; border-radius: 99px; background: var(--neon, var(--accent)); color: var(--on-neon, var(--bg)); font-weight: 750; }
+.sd-cta .sd-tap { border-color: var(--text); background: color-mix(in srgb, var(--text) 26%, transparent); }
+.sd-google { grid-auto-flow: column; gap: 9px; min-height: 44px; padding-inline: 18px; border-radius: 99px; background: #fff; color: #1a1c1e; border: 1px solid #c9ccd1; font-weight: 700; }
+.sd-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.sd-two > span, .sd-row { min-height: 42px; display: flex; align-items: center; gap: 9px; border-radius: 13px; border: 1px solid var(--line); background: var(--bg-elev, var(--surface)); box-sizing: border-box; }
+.sd-two > span { justify-content: center; font-weight: 700; }
+.sd-row { width: 100%; padding-inline: 13px; font-weight: 600; text-align: start; }
+.sd-face { width: 22px; height: 22px; border-radius: 50%; background: var(--neon, var(--accent)); }
+
+.sd-apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 10px; padding: 14px 22px; align-content: center; justify-items: center; }
+.sd-app { position: relative; display: grid; justify-items: center; gap: 4px; }
+.sd-app > i:first-child { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 14px; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.sd-app small { font-size: .78rem; font-weight: 700; }
+.sd-app--mine > i:first-child { background: #150f0c; animation: sd-pop .5s .15s var(--ease, ease-out) both; }
+.sd-app--mine .sd-tap { top: 25px; animation-delay: .9s; }
+
+.sd-lock { align-self: stretch; display: grid; align-content: start; justify-items: center; gap: 18px; padding: 22px 12px; }
+.sd .sd-lock > b { font-size: 1.9rem; }
+.sd-banner { width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 11px 13px; border-radius: 17px; background: var(--bg-elev, var(--surface)); border: 1px solid var(--line-strong, var(--line)); text-align: start; animation: sd-down .55s .35s var(--ease, ease-out) both; }
+.sd-banner > span { display: grid; gap: 2px; }
+.sd-banner small { font-size: .84rem; }
+
+.sd-code { display: grid; justify-items: center; gap: 20px; font-size: 1.02rem; }
+.sd-code span { display: flex; gap: 11px; direction: ltr; }
+.sd-code i { width: 17px; height: 17px; border-radius: 50%; border: 2px solid var(--neon, var(--accent)); box-sizing: border-box; animation: sd-dot .2s both; }
+.sd-done { display: grid; justify-items: center; gap: 12px; font-size: 1.08rem; }
+.sd-done > span { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; color: var(--ok); background: color-mix(in srgb, var(--ok) 17%, transparent); animation: sd-pop .5s .1s var(--ease, ease-out) both; }
+.sd-ok { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--ok); animation: sd-in .4s .5s both; }
+
+.sd-order { width: 100%; box-sizing: border-box; display: grid; gap: 12px; padding: 10px; justify-items: center; }
+.sd-tiles { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sd-tiles > span { position: relative; display: grid; justify-items: center; align-content: start; gap: 5px; padding: 6px 4px 8px; border-radius: 15px; background: var(--bg-elev, var(--surface)); text-align: center; }
+.sd-tiles img { width: 64px; height: 64px; border-radius: 11px; object-fit: cover; }
+.sd-tiles small { font-size: .8rem; font-weight: 700; }
+.sd-tiles em, .sd-check em { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--neon, var(--accent)); color: var(--on-neon, var(--bg)); animation: sd-pop .35s .9s both; }
+.sd-tiles em { position: absolute; top: 9px; inset-inline-start: 9px; }
+.sd-check em { flex: none; }
+.sd-slide { justify-items: center; }
+.sd-typed { width: 100%; box-sizing: border-box; min-height: 64px; padding: 11px 13px; border-radius: 14px; border: 1px solid var(--line-strong, var(--line)); background: var(--bg-elev, var(--surface)); text-align: start; }
+.sd-doc { justify-self: center; width: 58%; display: grid; gap: 9px; justify-items: center; padding: 18px 12px; border-radius: 12px; background: var(--bg-elev, var(--surface)); border: 1px solid var(--line-strong, var(--line)); animation: sd-up .45s var(--ease, ease-out) both; }
+
+@keyframes sd-in { from { opacity: 0; transform: translateY(7px); } }
+@keyframes sd-up { from { transform: translateY(70%); opacity: 0; } }
+@keyframes sd-down { from { transform: translateY(-90px); opacity: 0; } }
+@keyframes sd-pop { from { transform: scale(.3); opacity: 0; } 70% { transform: scale(1.1); opacity: 1; } }
+@keyframes sd-dot { from { background: transparent; } to { background: var(--neon, var(--accent)); } }
+@keyframes sd-tap { 0% { transform: translateY(34px) scale(1.15); opacity: 0; } 42% { transform: none; opacity: 1; } 58% { transform: scale(.74); opacity: 1; } 74% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .sd *, .sd-screen { animation: none !important; }
+  .sd-code i { background: var(--neon, var(--accent)); }
+  .sd-tap { background: transparent !important; }
+  /* it stands still here, so on a button it is a ring around it, not a circle over its word */
+  .sd-cta .sd-tap, .sd-google .sd-tap, .sd-two .sd-tap { inset: -6px; width: auto; height: auto; margin: 0; border-radius: 99px; }
+}

@@ -1,5 +1,18 @@
 # Employee setup and Google linking
 
+## Round 4 (2027-01-02): a film first, no skipping, nothing asked twice, and a new link never restarts anyone
+
+Where older sections below disagree, this one is right.
+
+- **The film** (`JoinFilm.tsx`, `StepDemo.tsx`, the script in `src/lib/staff/step-demo.ts`). Someone who opens an invitation for the first time sees every step acted out on a small phone: add to the Home Screen, allow notifications, choose a code, connect Google. Only the steps that apply to this phone and person are shown. It moves on by itself and can be paused; with "reduce motion" on it starts paused, one tap per picture. Once per phone (`sarcafe:join-film:v1`). The same demos sit next to the real step (setup gate, code, Google) and in the tour.
+- **No skip** on the film, details, look and tour. After a *failed save* of details or look, "המשך בלי לשמור" appears, so a network problem traps nobody. Kept on purpose: "אחר כך, נמשיך בלי" on the Google step (not everyone has a Google account), and the loading screen's "דלגו", which is not part of the walk.
+- **Nothing the owner filled in is asked again.** The API returns what is on file (names, phone, emoji, look) once the code is set; `inspect`, which needs only the link, returns no phone number. Details is skipped when both names and the phone are there; the look step when a look was chosen. If details is shown it opens filled in, and the phone is sent only if it was changed (before, saving an untouched blank field erased the number).
+- **A new link for someone already working** no longer clears `onboarding_done_at`: they are not thrown out of the app when the link is made, and the link takes them through a new code, then home.
+- **The end is saved before the home opens.** The tour's last button waits for the save (three tries), then opens `/staff`. If it cannot save it says so beside the button. Before, it left at once and a lost save sent the person back into the walk with no explanation.
+- **A used link** in the address (an iPhone icon keeps the address it was saved from) opens the app if the person is signed in. The general install sheet no longer opens over an invitation. The login page for staff links back to the join flow.
+
+Tests: `check:onboarding-wizard`, `check-staff-themes`, and in the browser `ui.join-walk`, `join-reset`, `join-details`, `join-iphone`, `join-readable`, `join-tour`, `join-tour-schedule`.
+
 ## The setup gate got a ground and its own buttons — 2026-10-16 (second batch)
 
 `/staff` for someone without the app and notifications looked broken: flat dark page, and the buttons were plain text because the gate used `.sch-btn` and `schedule.css` is not loaded on that screen. `gate.css` is now self-contained: the brand's own artwork (`/backdrops/maor-1-*.webp`, the same pictures the customer pages use) shaded down to the app's ground, one panel on it, the steps as a rail (marker, line, the current step lit, finished ones green), its own `.gate-btn` buttons, a quiet footer (continue without alerts for management, sign out as a labelled text button). No behaviour changed: same rules, same copy, same re-checking. The panel only travels in (never transparent), and reduced motion switches the entrance off. Verified in a browser at 375 px and 1440 px for the iPhone, desktop and in-app-browser states.
@@ -23,7 +36,7 @@
 | link used up / expired / replaced | the dead link is forgotten, a sentence says so, paste another or sign in with the code |
 | permission refused | the exact path in the phone/browser settings; fixing it and coming back moves on with no button |
 | server unreachable | state is `unknown`, not "off": nobody is locked out by a network problem, and the next check retries |
-| code set but the walk never finished (app closed, phone changed) | the next visit resumes it: `staff.onboarding_done_at` is null → `/staff` redirects to `/staff/onboarding`; the owner regenerating a link resets it |
+| code set but the walk never finished (app closed, phone changed) | the next visit resumes it: `staff.onboarding_done_at` is null → `/staff` redirects to `/staff/onboarding` (a new link does not reset it, since 2027-01-02) |
 | walk finished | opening the icon goes to `/staff`; `?tour=1` replays the tour |
 | a phone that truly cannot do push | the owner switches on **מותר להיכנס בלי התראות** for that person (staff edit sheet, `staff.push_gate_exempt`), the gate is then off for them |
 

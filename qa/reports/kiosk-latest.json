@@ -2,314 +2,35 @@
   "version": 1,
   "suite": "kiosk",
   "run": {
-    "startedAt": "2027-01-01T10:00:42.340Z",
-    "finishedAt": "2027-01-01T10:24:26.969Z",
-    "durationMs": 1424629,
+    "startedAt": "2027-01-02T16:13:36.904Z",
+    "finishedAt": "2027-01-02T16:42:14.986Z",
+    "durationMs": 1718082,
     "source": "local",
-    "commit": "30efdb7a711728594e0051483a61a4b66e50828a",
+    "commit": "f7bb12197a7d0adaed09707a7b963d2ad1e1adb7",
     "ref": "claude/staff-shortages",
     "host": "local"
   },
   "status": "pass",
   "totals": {
-    "tests": 38,
-    "passed": 37,
+    "tests": 24,
+    "passed": 24,
     "failed": 0,
     "flaky": 0,
-    "skipped": 1
+    "skipped": 0
   },
   "stages": [
-    {
-      "id": "kiosk-static",
-      "title": "הקיוסק: הקוד של הדף, החבילה והאפליקציה (Java)",
-      "status": "pass",
-      "durationMs": 1984,
-      "tests": [
-        {
-          "id": "kiosk-static.page-scripts",
-          "title": "כל הסקריפטים של דף הקיוסק תקינים (node --check)",
-          "status": "pass",
-          "category": "static",
-          "durationMs": 906,
-          "checks": [
-            {
-              "what": "only 18 scripts",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            },
-            {
-              "what": "scripts that do not parse:",
-              "expected": "[]",
-              "actual": "[]",
-              "ok": true
-            }
-          ]
-        },
-        {
-          "id": "kiosk-static.bundle",
-          "title": "חבילת הדף נבנית: כל הקבצים, כל אחד במקום, בלי קובץ ריק",
-          "status": "pass",
-          "category": "static",
-          "durationMs": 39,
-          "checks": [
-            {
-              "what": "index.html",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            },
-            {
-              "what": "39 files",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            },
-            {
-              "what": "empty files in the bundle:",
-              "expected": "[]",
-              "actual": "[]",
-              "ok": true
-            },
-            {
-              "what": "index.html loads kiosk-device.js",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            }
-          ]
-        },
-        {
-          "id": "kiosk-static.java-pin",
-          "title": "האפליקציה (Java): קוד שנקבע בלוח הבקרה נבדק אצל הטאבלט כמו קוד שהוקלד בו, ורשומה פגומה נדחית",
-          "status": "skip",
-          "category": "unit",
-          "durationMs": 1,
-          "detail": "no JDK on this machine (javac): GitHub Actions has one"
-        },
-        {
-          "id": "kiosk-static.java-wiring",
-          "title": "האפליקציה מושכת קוד מרחוק בכל בדיקת עדכונים, שומרת אותו כמו קוד שהוקלד ומאשרת; הדף מבצע פקודות פעם אחת",
-          "status": "pass",
-          "category": "static",
-          "durationMs": 2,
-          "checks": [
-            {
-              "what": "checked with every update check",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            },
-            {
-              "what": "fetched with the kiosk key",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            },
-            {
-              "what": "the record is checked before it is kept",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            },
-            {
-              "what": "kept exactly where the PIN dialog reads it, lockout cleared",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            }
-          ]
-        },
-        {
-          "id": "kiosk-static.menu-sql",
-          "title": "עורך התפריט — הפונקציה במסד הנתונים (Postgres אמיתי): שם ומחיר לפריט ולסוג, ניקוי מחיר, טיוטה בלבד כשסגור, שם ריק נדחה, נעולה לדפדפנים",
-          "status": "pass",
-          "category": "sql",
-          "durationMs": 1036,
-          "checks": [
-            {
-              "what": "ערך",
-              "expected": "מאפה רגיל",
-              "actual": "מאפה רגיל",
-              "ok": true
-            },
-            {
-              "what": "ערך",
-              "expected": "14",
-              "actual": "14",
-              "ok": true
-            },
-            {
-              "what": "ערך",
-              "expected": "20/24",
-              "actual": "20/24",
-              "ok": true
-            },
-            {
-              "what": "closed: draft only",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "kiosk-checks",
-      "title": "בדיקות הרגרסיה של הקיוסק (check:kiosk-* ו־verify:kiosk-*)",
-      "status": "pass",
-      "durationMs": 357740,
-      "tests": [
-        {
-          "id": "kiosk-checks.check:kiosk-content",
-          "title": "check:kiosk-content",
-          "status": "pass",
-          "category": "regression",
-          "durationMs": 906,
-          "checks": [
-            {
-              "what": "exit 0. 66 passed, 0 failed",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            }
-          ]
-        },
-        {
-          "id": "kiosk-checks.check:kiosk-device",
-          "title": "check:kiosk-device",
-          "status": "pass",
-          "category": "regression",
-          "durationMs": 2141,
-          "checks": [
-            {
-              "what": "exit 0.   ✓ a real read failure is an outage (it throws), not \"no such tablet\" | 94 passed, 0 failed",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            }
-          ]
-        },
-        {
-          "id": "kiosk-checks.check:kiosk-i18n",
-          "title": "check:kiosk-i18n",
-          "status": "pass",
-          "category": "regression",
-          "durationMs": 82453,
-          "checks": [
-            {
-              "what": "exit 0. check-kiosk-i18n: 233 passed, 0 failed",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            }
-          ]
-        },
-        {
-          "id": "kiosk-checks.check:kiosk-menu",
-          "title": "check:kiosk-menu",
-          "status": "pass",
-          "category": "regression",
-          "durationMs": 627,
-          "checks": [
-            {
-              "what": "exit 0. 33 passed, 0 failed",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            }
-          ]
-        },
-        {
-          "id": "kiosk-checks.check:kiosk-ota",
-          "title": "check:kiosk-ota",
-          "status": "pass",
-          "category": "regression",
-          "durationMs": 3324,
-          "checks": [
-            {
-              "what": "exit 0. broken bundles are never published, and never fail the portal build |   ✓ signature fails for another version / seq |   ✓ java: wrong PIN fails |   ✓ j…",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            }
-          ]
-        },
-        {
-          "id": "kiosk-checks.check:kiosk-session",
-          "title": "check:kiosk-session",
-          "status": "pass",
-          "category": "regression",
-          "durationMs": 99907,
-          "checks": [
-            {
-              "what": "exit 0. check-kiosk-session: 132 passed, 0 failed",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            }
-          ]
-        },
-        {
-          "id": "kiosk-checks.check:kiosk-ui",
-          "title": "check:kiosk-ui",
-          "status": "pass",
-          "category": "regression",
-          "durationMs": 155581,
-          "checks": [
-            {
-              "what": "exit 0. check-kiosk-ui: 231 passed, 0 failed",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            }
-          ]
-        },
-        {
-          "id": "kiosk-checks.check:kiosk-waitlist",
-          "title": "check:kiosk-waitlist",
-          "status": "pass",
-          "category": "regression",
-          "durationMs": 743,
-          "checks": [
-            {
-              "what": "exit 0. 52 passed, 0 failed",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            }
-          ]
-        },
-        {
-          "id": "kiosk-checks.verify:kiosk-content-sql",
-          "title": "verify:kiosk-content-sql",
-          "status": "pass",
-          "category": "sql",
-          "durationMs": 12058,
-          "checks": [
-            {
-              "what": "exit 0. 161 passed, 0 failed",
-              "expected": "כן",
-              "actual": "כן",
-              "ok": true
-            }
-          ]
-        }
-      ]
-    },
     {
       "id": "kiosk-api",
       "title": "הקיוסק: ה־API של הטאבלט ושליטה מרחוק מלוח הבקרה",
       "status": "pass",
-      "durationMs": 7657,
+      "durationMs": 7603,
       "tests": [
         {
           "id": "kiosk-api.report-key",
           "title": "הדיווח של הטאבלט: בלי מפתח או עם מפתח שגוי — 401; סוג תוכן שגוי, גוף גדול או לא תקין — נדחה; תקין — נרשם",
           "status": "pass",
           "category": "security",
-          "durationMs": 24,
+          "durationMs": 25,
           "checks": [
             {
               "what": "no key",
@@ -375,7 +96,7 @@
           "title": "פקודה מלוח הבקרה: מגיעה לטאבלט עם הדיווח, נשארת עד שהוא מאשר אותה, ומתנקה רק עם המזהה שלה",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 35,
+          "durationMs": 32,
           "checks": [
             {
               "what": "the owner sends a reload",
@@ -391,14 +112,14 @@
             },
             {
               "what": "handed over with the report",
-              "expected": "aca8adb1-c3ad-483a-ad8b-e40f3c4ee651",
-              "actual": "aca8adb1-c3ad-483a-ad8b-e40f3c4ee651",
+              "expected": "3c0471d7-23da-4c81-a49f-653868fa675e",
+              "actual": "3c0471d7-23da-4c81-a49f-653868fa675e",
               "ok": true
             },
             {
               "what": "another id does not clear it",
-              "expected": "aca8adb1-c3ad-483a-ad8b-e40f3c4ee651",
-              "actual": "aca8adb1-c3ad-483a-ad8b-e40f3c4ee651",
+              "expected": "3c0471d7-23da-4c81-a49f-653868fa675e",
+              "actual": "3c0471d7-23da-4c81-a49f-653868fa675e",
               "ok": true
             }
           ]
@@ -408,7 +129,7 @@
           "title": "איפוס קוד מלוח הבקרה: נשמרת רק \"טביעה\", הטאבלט מושך אותה עם המפתח, מאשר, והיא נמחקת",
           "status": "pass",
           "category": "security",
-          "durationMs": 33,
+          "durationMs": 31,
           "checks": [
             {
               "what": "no key",
@@ -441,7 +162,7 @@
           "title": "קוד חדש: 6–8 ספרות, לא רצף ולא ספרה חוזרת, שני הקודים זהים; בעלים בלבד, מאותו אתר; 5 בשעה",
           "status": "pass",
           "category": "security",
-          "durationMs": 115,
+          "durationMs": 104,
           "checks": [
             {
               "what": "12345: too short",
@@ -474,7 +195,7 @@
           "title": "הבעלים משנה כל הגדרה של הטאבלט מלוח הבקרה, בתוך הגבולות, וכלל צולב נאכף",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 22,
+          "durationMs": 18,
           "checks": [
             {
               "what": "two sections at once",
@@ -507,7 +228,7 @@
           "title": "מלאי מהקיוסק: רק עם המפתח; מציג בדיוק את הקטגוריות של המלאי החי בלוח הבקרה (כריכים, מאפים, שייקים), עם כל הסוגים",
           "status": "pass",
           "category": "security",
-          "durationMs": 14,
+          "durationMs": 13,
           "checks": [
             {
               "what": "no key",
@@ -540,7 +261,7 @@
           "title": "עדכון מלאי מהקיוסק: נכנס לטיוטה ולתפריט שמוצג ללקוחות מיד, כמות 0 = אזל, ונרשם ביומן \"מהקיוסק\"",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 30,
+          "durationMs": 27,
           "checks": [
             {
               "what": "count down",
@@ -573,7 +294,7 @@
           "title": "מלאי מהקיוסק — כללי לוח הבקרה: רק בשעות הפעילות, רק פריטים של המלאי החי, רק עם המפתח, קלט לא תקין נדחה",
           "status": "pass",
           "category": "security",
-          "durationMs": 31,
+          "durationMs": 30,
           "checks": [
             {
               "what": "no key",
@@ -639,7 +360,7 @@
           "title": "אשף ההתקנה — כללים: בעלים בלבד ומאותו אתר, קוד צוות חזק, קוד התקנה פג אחרי 24 שעות, קוד שגוי = 404, הצפה נחסמת, בלי אפליקציה חתומה אין QR",
           "status": "pass",
           "category": "security",
-          "durationMs": 88,
+          "durationMs": 84,
           "checks": [
             {
               "what": "no QR before an app with its certificate digest is published",
@@ -705,7 +426,7 @@
           "title": "עורך התפריט בקיוסק: שינוי שם ומחיר, הוספה ומחיקה של פריט וסוג — בטיוטה ובתפריט שמוצג ללקוחות, ונרשם ביומן \"מהקיוסק\"",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 49,
+          "durationMs": 40,
           "checks": [
             {
               "what": "rename + reprice",
@@ -738,7 +459,7 @@
           "title": "עורך התפריט — כללי לוח הבקרה: רק בשעות הפעילות, רק התפריט של הסניף של הטאבלט, קלט לא תקין נדחה, הצפה נחסמת",
           "status": "pass",
           "category": "security",
-          "durationMs": 36,
+          "durationMs": 35,
           "checks": [
             {
               "what": "no key",
@@ -771,7 +492,7 @@
           "title": "חיבור בקוד: אפליקציה בלי הגדרות מקבלת קוד, הבעלים מקליד אותו באשף, והאפליקציה מקבלת פעם אחת את כל ההגדרות",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 25,
+          "durationMs": 22,
           "checks": [
             {
               "what": "a pairing",
@@ -804,7 +525,7 @@
           "title": "חיבור בקוד — כללים: הקוד אינו סיסמה (רק בעלים מחובר משתמש בו), פג אחרי 15 דקות, פעם אחת, אסימון שגוי לא מקבל כלום, הצפה נחסמת",
           "status": "pass",
           "category": "security",
-          "durationMs": 65,
+          "durationMs": 58,
           "checks": [
             {
               "what": "gm cannot pair",
@@ -837,7 +558,7 @@
           "title": "מסד הנתונים לא עונה: ה־API של הקיוסק עונה בשגיאה מסודרת בלי פרטים פנימיים, וחוזר לעבוד",
           "status": "pass",
           "category": "survival",
-          "durationMs": 7044,
+          "durationMs": 7038,
           "checks": [
             {
               "what": "/api/kiosk/device → 502",
@@ -871,14 +592,14 @@
       "id": "kiosk-ui",
       "title": "הקיוסק: לוח הקיוסק בדפדפן אמיתי",
       "status": "pass",
-      "durationMs": 40304,
+      "durationMs": 40228,
       "tests": [
         {
           "id": "kiosk-ui.dashboard",
           "title": "לוח הקיוסק: מצב הטאבלט (מחובר, סוללה, גרסאות), פעולות מרחוק וכל ההגדרות, עם הסרגל התחתון",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 1158,
+          "durationMs": 1171,
           "checks": [
             {
               "what": "the control panel",
@@ -911,7 +632,7 @@
           "title": "מעבר בין הלוחות בשני הכיוונים, בלי טעינה מחדש של הדף ועם אותו סרגל תחתון (בעלים ומפתח)",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 3756,
+          "durationMs": 3193,
           "checks": [
             {
               "what": "owner: no full page load",
@@ -932,7 +653,7 @@
           "title": "שינוי הגדרה: פס השמירה מופיע, שמירה מעדכנת את הטאבלט, ביטול מחזיר",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 1608,
+          "durationMs": 1637,
           "checks": [
             {
               "what": "cancel removes the bar",
@@ -959,7 +680,7 @@
           "title": "פקודה מרחוק ואיפוס קוד מהמסך: נשלחים, מוצגים כ\"ממתין לטאבלט\" וניתנים לביטול; קוד חלש נדחה במקום",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 1770,
+          "durationMs": 1902,
           "checks": [
             {
               "what": "stored for the tablet",
@@ -992,7 +713,7 @@
           "title": "רק בעלים: עובד/ת ומנהל/ת סניף לא נכנסים ללוח הקיוסק",
           "status": "pass",
           "category": "security",
-          "durationMs": 10,
+          "durationMs": 9,
           "checks": [
             {
               "what": "dana → 307 /no-access",
@@ -1019,7 +740,7 @@
           "title": "לוח הקיוסק קריא בכל חמשת המראות, באייפון ובטאבלט, בלי גלילה לצדדים",
           "status": "pass",
           "category": "a11y",
-          "durationMs": 17613,
+          "durationMs": 17537,
           "checks": [
             {
               "what": "text below AA contrast:",
@@ -1052,7 +773,7 @@
           "title": "אשף ההתקנה בדפדפן: ממלאים סניף, שם וקוד, מקבלים QR והוראות, רואים \"הותקן\" כשהטאבלט סרק; קריא בכל המראות; רק בעלים",
           "status": "pass",
           "category": "e2e",
-          "durationMs": 14389,
+          "durationMs": 14778,
           "checks": [
             {
               "what": "nothing to create before the PIN",
@@ -1090,24 +811,19 @@
   },
   "review": {
     "headline": "הכול ירוק. מוכן לשחרור.",
-    "verdict": "37 מתוך 37 בדיקות עברו ב־23 דקות ו־45 שניות. אבטחה 11/11 · שרידות 1/1 · מקצה לקצה 11/11 · נגישות וקריאות 1/1.",
+    "verdict": "24 מתוך 24 בדיקות עברו ב־28 דקות ו־38 שניות. אבטחה 11/11 · שרידות 1/1 · מקצה לקצה 11/11 · נגישות וקריאות 1/1.",
     "highlights": [
-      "כל בדיקות הבדיקה סטטית עברו (3)",
-      "כל בדיקות המסד נתונים עברו (2)",
       "כל בדיקות האבטחה עברו (11)",
       "כל בדיקות המקצה לקצה עברו (11)",
-      "כל בדיקות הרגרסיה עברו (8)",
       "כל בדיקות השרידות עברו (1)",
       "כל בדיקות הנגישות וקריאות עברו (1)",
       "הטקסט קריא בכל המראות: הניגודיות הנמוכה ביותר 5.02:1 (הסף 4.5)"
     ],
-    "risks": [
-      "1 בדיקות דולגו בסביבה הזו (למשל האפליקציה (Java): קוד שנקבע בלוח הבקרה נבדק אצל הטאבלט כמו קוד שהוקלד בו, ורשומה פגומה נדחית)"
-    ],
+    "risks": [],
     "changes": {
       "newlyFailing": [],
       "fixed": [],
-      "newTests": 0
+      "newTests": 24
     },
     "next": [
       "אין צורך בפעולה. הריצה הבאה מחר בבוקר, ואחרי כל פרסום"

@@ -6,9 +6,9 @@
 // connect Google (skippable) -> my details -> my style (one of five looks) -> a short tour (the "demo") -> the employee home. The security chain underneath is
 // unchanged: a one-time link sets a code, and a Google account is linked only with that code as proof.
 
-export type WizardStep = 'dead' | 'recover' | 'setup' | 'welcome' | 'code' | 'google' | 'details' | 'style' | 'tour'
+export type WizardStep = 'dead' | 'recover' | 'setup' | 'welcome' | 'code' | 'google' | 'details' | 'style' | 'tour' | 'home'
 
-export const WIZARD_STEPS: readonly { id: Exclude<WizardStep, 'dead' | 'recover'>; label: string }[] = [
+export const WIZARD_STEPS: readonly { id: Exclude<WizardStep, 'dead' | 'recover' | 'home'>; label: string }[] = [
   { id: 'setup', label: 'אפליקציה והתראות' },
   { id: 'welcome', label: 'ברוכים הבאים' },
   { id: 'code', label: 'קוד אישי' },
@@ -33,6 +33,8 @@ export type WizardState = {
   /** the person returned from Google (or resumed) and is continuing */
   continuing: boolean
   detailsDone: boolean
+  /** this person finished the walk before (a reset link for someone who already works here): nothing we know is asked again, no tour */
+  finished?: boolean
   /** the look was chosen (or skipped, or already chosen on this device). Optional: a caller that does not know about the step skips it. */
   styleDone?: boolean
 }
@@ -44,10 +46,17 @@ export function wizardStep(s: WizardState): WizardStep {
   if (!s.gateDone) return 'setup'
   if (!s.coded) return s.welcomed ? 'code' : 'welcome'
   if (!s.hasGoogle && !s.googleSkipped && !s.continuing) return 'google'
+  // A reset link (2027-01-02): the code is new, the rest is known. Straight home.
+  if (s.finished) return 'home'
   if (!s.detailsDone) return 'details'
   // 2026-10-17: after the details and before the tour, each person picks the look of the app (src/lib/staff/theme.ts).
   if (s.styleDone === false) return 'style'
   return 'tour'
+}
+
+/** The owner already filled the person's card: there is nothing to ask, so the "my details" step is not shown (owner, 2027-01-02). */
+export function detailsKnown(p: { firstName?: string | null; lastName?: string | null; phone?: string | null }): boolean {
+  return [p.firstName, p.lastName, p.phone].every((v) => typeof v === 'string' && v.trim() !== '')
 }
 
 /** 0-based position for the progress dots. */

@@ -171,6 +171,27 @@ export async function startStandin({ port = 0, seed = () => ({}), keys = {} } = 
       for (const c of table('stock_categories')) if (gone.includes(c.id)) c.active = false
       return n
     },
+    // The invitation functions (20261008134712_employee_invites), reduced to what the joining tests need: one live link per person, a
+    // link works once, and using it opens a session. The real ones are tested in scripts/verify-onboarding-sql.mjs.
+    staff_create_invitation({ p_staff, p_token_hash }) {
+      const expires_at = new Date(qaNow() + 7 * 86_400_000).toISOString()
+      for (const i of table('staff_invitations')) if (i.staff_id === p_staff && !i.consumed_at) i.revoked_at ??= new Date(qaNow()).toISOString()
+      table('staff_invitations').push({ id: crypto.randomUUID(), staff_id: p_staff, token_hash: p_token_hash, created_at: new Date(qaNow()).toISOString(), expires_at, consumed_at: null, revoked_at: null })
+      return { ok: true, expires_at }
+    },
+    staff_inspect_invitation({ p_token_hash }) {
+      const i = table('staff_invitations').find((x) => x.token_hash === p_token_hash && !x.consumed_at && !x.revoked_at)
+      const s = i && table('staff').find((x) => x.id === i.staff_id)
+      return s ? { ok: true, name: s.display_name, employee_no: s.employee_no, expires_at: i.expires_at } : { ok: false }
+    },
+    staff_complete_invitation({ p_token_hash, p_session_hash }) {
+      const i = table('staff_invitations').find((x) => x.token_hash === p_token_hash && !x.consumed_at && !x.revoked_at)
+      const s = i && table('staff').find((x) => x.id === i.staff_id)
+      if (!s) return { ok: false, reason: 'invalid_invite' }
+      i.consumed_at = new Date(qaNow()).toISOString()
+      table('staff_employee_sessions').push({ token_hash: p_session_hash, staff_id: s.id, created_at: i.consumed_at, expires_at: new Date(qaNow() + 30 * 86_400_000).toISOString(), revoked_at: null })
+      return { ok: true, name: s.display_name, employee_no: s.employee_no, has_google: !!s.auth_user_id }
+    },
     // The scheduler's one shift write (sched_save_shift, migration 20261028120000), reduced to what the QA flows need: create or
     // update the shift, replace its people (kept assignment ids survive), refuse a person on two overlapping shifts that day.
     sched_save_shift({ p_week_id, p_shift_id, p_date, p_start, p_end, p_preset_id, p_station_id, p_requirements, p_requests_open, p_note, p_assignees }) {

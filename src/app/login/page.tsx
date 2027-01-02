@@ -114,6 +114,11 @@ export default function LoginPage() {
             </p>
           )}
 
+          {/* The installed app can open here before the person ever used their link: this continues the joining where it stopped. */}
+          {next?.startsWith('/staff') && (
+            <Link href="/staff/onboarding" className="press" style={{ minHeight: 'var(--tap-min)', display: 'grid', placeItems: 'center', color: 'var(--text)', fontSize: '0.9rem', fontWeight: 600 }}>עובדים חדשים? להמשך עם קישור ההצטרפות</Link>
+          )}
+
           {/* An OPTION for a shared station tablet; the Google door above stays the default. */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <button

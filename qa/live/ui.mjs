@@ -1133,5 +1133,201 @@ export function uiStage(live, metrics) {
       } finally { await d.close() }
     }
   })
+  // Last in the stage: these tests start from a clean database, and the shortages tests above build on each other's reports.
+  // ── joining: the link, the film, the walk (owner, 2027-01-02) ──
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1'
+  /** The owner makes a link for this person, as from the staff page. `card` is what the owner filled in before. */
+  const inviteFor = async (who, card) => {
+    Object.assign(live().db('staff').find((s) => s.id === ID[who]), { employee_code: '0849', employee_no: 849 }, card)
+    const r = await live().call(`/api/owner/staff/${ID[who]}/invite`, { as: 'owner', method: 'POST', origin: true, body: {} })
+    assert.status(r, 200)
+    return new URL(r.json.invitation.url).hash
+  }
+  const setCode = async (p) => {
+    await p.getByRole('button', { name: 'בואו נתחיל' }).click()
+    await p.locator('#onboard-pin').fill('482915'); await p.locator('#onboard-pin-confirm').fill('482915')
+    await p.getByRole('button', { name: 'שמירת הקוד האישי' }).click()
+  }
+  const noSkip = async (p, where) => assert.equal(await p.getByText('דילוג').count(), 0, `a skip on ${where}`)
+  const filmThrough = async (p, count) => {
+    for (let i = 1; i <= count; i++) {
+      await p.getByText(`${i} מתוך ${count}`).waitFor({ timeout: 8000 })
+      await noSkip(p, `film ${i}`)
+      await p.getByRole('button', { name: i === count ? 'הבנתי, מתחילים' : 'הבא', exact: true }).click()
+    }
+  }
+  const tourThrough = async (p) => {
+    for (;;) {
+      await p.locator('.ob-tour').waitFor({ timeout: 8000 }); await noSkip(p, 'the tour')
+      const next = p.locator('.ob-tour .sch-btn--primary'), text = await next.innerText()
+      if (text.startsWith('סיום')) return next
+      await next.click()
+    }
+  }
+  const FRESH = { onboarding_done_at: null, ui_theme: null, last_name: 'לוי', phone: '0501234567', avatar_emoji: '🦊' }
+
+  stage.test('join-walk', 'עובדת חדשה: סרטון, קוד, סיור בלי דילוג, מה שהבעלים מילא לא נשאל שוב, והסיום נשמר לפני שהבית נפתח (גם ברשת איטית)', 'e2e', async () => {
+    live().reset()
+    const hash = await inviteFor('shira', { ...FRESH, push_gate_exempt: true })
+    const s = await live().page(null, { width: 360, height: 640 })
+    try {
+      const p = s.page, row = () => live().db('staff').find((x) => x.id === ID.shira)
+      await p.goto(`${live().base}/staff/onboarding${hash}`, { waitUntil: 'networkidle' })
+      await filmThrough(p, 3)
+      await setCode(p)
+      await p.getByRole('button', { name: 'אחר כך, נמשיך בלי' }).click()
+      await p.getByRole('heading', { name: 'איך תרצו שזה ייראה?' }).waitFor() // no "my details": the card was complete
+      await noSkip(p, 'the style step')
+      await p.getByRole('button', { name: 'שמירה והמשך' }).click()
+      const end = await tourThrough(p)
+      // the save fails: it says so next to the button and stays; then a slow save: the home opens after it, and stays open
+      await p.route('**/api/staff/onboarding', (route) => route.abort())
+      await end.click()
+      await p.getByRole('alert').filter({ hasText: 'לא הצלחנו לשמור שסיימתם' }).waitFor({ timeout: 8000 })
+      assert.equal(row().onboarding_done_at, null)
+      await p.unroute('**/api/staff/onboarding')
+      await p.route('**/api/staff/onboarding', async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue() })
+      await p.locator('.ob-tour .sch-btn--primary').click()
+      await p.waitForURL((u) => u.pathname === '/staff', { timeout: 10_000 })
+      await p.waitForTimeout(1500)
+      assert.equal(new URL(p.url()).pathname, '/staff', 'sent back into the walk')
+      assert.ok(row().onboarding_done_at)
+      assert.equal(row().phone, '0501234567', 'the phone the owner saved')
+      // the icon of an iPhone keeps the address it was saved from: a used link opens the home, not "the link does not work"
+      await p.goto(`${live().base}/staff/onboarding${hash}`)
+      await p.waitForURL((u) => u.pathname === '/staff', { timeout: 10_000 })
+      assert.deepEqual(s.errors, [])
+    } finally { await s.close() }
+  })
+  stage.test('join-reset', 'קישור חדש למי שכבר עובד: לא נזרקים מהאפליקציה כשהקישור נוצר, ואחרי הקוד החדש ישר הביתה', 'e2e', async () => {
+    live().reset()
+    live().db('staff_invitations').push({ id: randomUUID(), staff_id: ID.dana, token_hash: 'x', consumed_at: nowIso(), revoked_at: null, created_at: nowIso(), expires_at: nowIso() })
+    const hash = await inviteFor('dana', { phone: null, ui_theme: null })
+    const working = await open('dana', '/staff')
+    try { assert.equal(new URL(working.page.url()).pathname, '/staff', 'making a link sent a working employee to the walk') } finally { await working.close() }
+    const s = await live().page(null)
+    try {
+      await s.page.goto(`${live().base}/staff/onboarding${hash}`, { waitUntil: 'networkidle' })
+      await setCode(s.page) // no film, and after the code nothing else is asked
+      await s.page.waitForURL((u) => u.pathname === '/staff', { timeout: 10_000 })
+    } finally { await s.close() }
+  })
+  stage.test('join-details', 'חסר טלפון: הפרטים שהבעלים מילא כבר כתובים, ושמירה לא מוחקת כלום', 'e2e', async () => {
+    live().reset()
+    const hash = await inviteFor('shira', { ...FRESH, phone: null, push_gate_exempt: true })
+    const s = await live().page(null)
+    try {
+      const p = s.page
+      await p.goto(`${live().base}/staff/onboarding${hash}`, { waitUntil: 'networkidle' })
+      await filmThrough(p, 3); await setCode(p)
+      await p.getByRole('button', { name: 'אחר כך, נמשיך בלי' }).click()
+      await p.getByRole('heading', { name: 'הפרטים שלי' }).waitFor()
+      await noSkip(p, 'my details')
+      assert.deepEqual([await p.getByLabel('שם פרטי').inputValue(), await p.getByLabel('שם משפחה').inputValue()], ['שירה', 'לוי'])
+      assert.equal(await p.getByRole('radio', { name: '🦊' }).getAttribute('aria-checked'), 'true')
+      live().db('staff').find((x) => x.id === ID.shira).phone = '0521111111' // the owner adds it meanwhile
+      await p.getByRole('button', { name: 'שמירה והמשך' }).click()
+      await p.getByRole('heading', { name: 'איך תרצו שזה ייראה?' }).waitFor()
+      assert.equal(live().db('staff').find((x) => x.id === ID.shira).phone, '0521111111')
+    } finally { await s.close() }
+  })
+  stage.test('join-iphone', 'הקישור באייפון: הסרטון מתקדם לבד, אפשר לעצור, חלון ההתקנה הכללי לא מכסה אותו, ומסך ההתקנה מדגים את השלבים', 'e2e', async () => {
+    live().reset()
+    const hash = await inviteFor('shira', { ...FRESH, push_gate_exempt: false })
+    for (const reducedMotion of ['no-preference', 'reduce']) {
+      const s = await live().page(null, { width: 375, height: 667, userAgent: IPHONE, reducedMotion })
+      try {
+        const p = s.page, demo = p.locator('.sd')
+        await s.context.addInitScript(() => { localStorage.removeItem('sarcafe:staff-install-intro:v1') })
+        await p.goto(`${live().base}/staff/onboarding${hash}`, { waitUntil: 'networkidle' })
+        await p.getByText('1 מתוך 4').waitFor()
+        assert.equal(await p.getByRole('dialog').count(), 0, 'a sheet over the invitation')
+        if (reducedMotion === 'reduce') {
+          await p.waitForTimeout(3200)
+          assert.equal(await demo.getAttribute('data-beat'), '0', 'moves although the phone asked for less motion')
+          await p.getByRole('button', { name: 'התמונה הבאה בהדגמה' }).click()
+          assert.equal(await demo.getAttribute('data-beat'), '1')
+          continue
+        }
+        await p.locator('.sd[data-beat="1"]').waitFor({ timeout: 5000 })
+        await p.getByRole('button', { name: 'עצירת ההדגמה' }).click()
+        const at = await demo.getAttribute('data-beat')
+        await p.waitForTimeout(3200)
+        assert.equal(await demo.getAttribute('data-beat'), at, 'moves while paused')
+        await p.getByRole('button', { name: 'הפעלת ההדגמה' }).click()
+        await p.getByText('2 מתוך 4').waitFor({ timeout: 15_000 }) // by itself
+        for (let i = 2; i <= 4; i++) await p.getByRole('button', { name: i === 4 ? 'הבנתי, מתחילים' : 'הבא', exact: true }).click()
+        await p.locator('.gate .sd[data-demo="install-ios"]').waitFor()
+        await p.reload({ waitUntil: 'networkidle' }) // seen once: straight to where they stopped
+        await p.locator('.gate .sd[data-demo="install-ios"]').waitFor()
+        assert.ok(await overflowX(p) <= 0)
+      } finally { await s.close() }
+    }
+  })
+  const everyBeat = async (p, where, problems) => {
+    const total = await p.locator('.sd .sr-only li').count()
+    for (let b = 0; b < total; b++) {
+      await p.waitForTimeout(150)
+      const box = await p.locator('.sd-screen').evaluate((el) => ({ w: el.scrollWidth - el.clientWidth, h: el.scrollHeight - el.clientHeight }))
+      if (box.w > 1 || box.h > 1) problems.push(`${where} picture ${b + 1}: cut off ${JSON.stringify(box)}`)
+      problems.push(...(await auditScreen(p)).failures.map((f) => `${where} picture ${b + 1}: ${f.text} ${f.ratio}`))
+      if (b < total - 1) await p.getByRole('button', { name: 'התמונה הבאה בהדגמה' }).click()
+    }
+  }
+  // one test per tour (what is switched on decides which one people see): every look, every slide, every picture
+  for (const [id, on, name] of [['join-tour', false, 'הסיור של היום (חוסרים)'], ['join-tour-schedule', true, 'הסיור כשהסידור והצ׳קליסטים פעילים']]) stage.test(id, `${name}: נקרא בכל חמשת המראות, כל תמונה ותמונה, והכפתור תמיד במסך`, 'e2e', async () => {
+    live().reset()
+    const problems = []
+    const flip = async (enabled) => { for (const feature of ['schedule', 'checklists']) assert.status(await live().call('/api/owner/features', { method: 'PATCH', as: 'owner', origin: true, body: { feature, enabled } }), 200) }
+    await flip(on)
+    // Next stamps a cleared setting with Date.now() and compares it with its performance clock. The two drift apart (2 ms a minute on the
+    // owner's PC, 2027-01-02), so late in a long run the first page after a flip can still be the old one, for those few ms.
+    const landed = async () => new RegExp(`schedule\\\\?":${on}`).test((await live().call('/staff', { as: 'dana' })).text)
+    for (let n = 0; n < 20 && !(await landed()); n++) await new Promise((r) => setTimeout(r, 100))
+    assert.ok(await landed(), 'the switch never reached the page')
+    try {
+      for (const look of LOOKS) {
+        setLook(live, 'dana', look)
+        const seen = []
+        const s = await open('dana', '/staff/onboarding?tour=1', { width: 360, height: 640, reducedMotion: 'reduce' })
+        try {
+          for (let n = 0; n < 9; n++) {
+            const title = await s.page.locator('#tour-h').innerText()
+            seen.push(title)
+            const way = await s.page.locator('.ob-tour .ob-actions').boundingBox()
+            if (way.y + way.height > 641) problems.push(`${look} / ${title}: the button is below the screen`)
+            await everyBeat(s.page, `${look} / ${title}`, problems)
+            const next = s.page.locator('.ob-tour button.sch-btn--primary')
+            if (!(await next.count())) break
+            await next.click()
+          }
+          assert.equal(seen.includes('נגמר משהו? מדווחים'), !on, 'the tour of what is switched on')
+        } finally { await s.close() }
+      }
+    } finally { await flip(true); setLook(live, 'dana', 'glass'); live().reset() }
+    assert.deepEqual([...new Set(problems)], [], 'problems:')
+  })
+  stage.test('join-readable', 'הסרטון ומסך ההתקנה נקראים, כל תמונה ותמונה, באייפון ובאנדרואיד', 'e2e', async () => {
+    live().reset()
+    const problems = []
+    for (const userAgent of [IPHONE, IPHONE.replace(/\(iPhone[^)]*\)/, '(Linux; Android 14; Pixel 8)').replace('Version/18.7 Mobile/15E148 Safari/604.1', 'Chrome/130.0.0.0 Mobile Safari/537.36')]) {
+      const hash = await inviteFor('shira', { ...FRESH, push_gate_exempt: false })
+      const s = await live().page(null, { width: 360, height: 900, userAgent, reducedMotion: 'reduce' })
+      try {
+        await s.page.goto(`${live().base}/staff/onboarding${hash}`, { waitUntil: 'networkidle' })
+        for (let i = 1; i <= 4; i++) {
+          await s.page.getByText(`${i} מתוך 4`).waitFor()
+          await everyBeat(s.page, `film ${i}`, problems)
+          await s.page.getByRole('button', { name: i === 4 ? 'הבנתי, מתחילים' : 'הבא', exact: true }).click()
+        }
+        await s.page.locator('.gate .sd').waitFor()
+        await s.page.waitForTimeout(600) // the step's number fades to its colour only after the phone was recognised
+        await settled(s.page)
+        problems.push(...(await auditScreen(s.page)).failures.map((f) => `gate: ${f.text} ${f.ratio}`))
+      } finally { await s.close() }
+    }
+    live().reset()
+    assert.deepEqual([...new Set(problems)], [], 'problems:')
+  })
   return stage
 }

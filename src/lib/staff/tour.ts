@@ -5,6 +5,8 @@
 // below. Each slide that is about a row of the home screen carries that row's id; the check compares the labels here with
 // the real screen (EmployeeDashboardView) so the miniature cannot drift from it. Hebrew only, like the rest of staff.
 
+import type { DemoId } from './step-demo'
+
 export type TourRowId = 'shift' | 'orders' | 'events' | 'profile' | 'shortages' | 'workshop' | 'feedback'
 
 /** The rows of the home screen the tour shows, in the order the screen has them. `he` equals the real row's label. */
@@ -21,6 +23,8 @@ export interface TourSlide {
   row: TourRowId | null
   title: string
   lead: string
+  /** the moving demonstration of this row (lib/staff/step-demo.ts) */
+  demo?: DemoId
   points: readonly string[]
 }
 
@@ -36,7 +40,7 @@ export const TOUR_SLIDES: readonly TourSlide[] = [
     ],
   },
   {
-    key: 'checklists', row: 'shift',
+    key: 'checklists', row: 'shift', demo: 'checklists',
     title: 'צ׳קליסטים למשמרת',
     lead: 'פתיחה, החלפת משמרת וסגירה. הכפתורים בכרטיס המשמרת, וכל צ׳קליסט נפתח בזמן שלו.',
     points: [
@@ -46,7 +50,7 @@ export const TOUR_SLIDES: readonly TourSlide[] = [
     ],
   },
   {
-    key: 'schedule', row: 'shift',
+    key: 'schedule', row: 'shift', demo: 'schedule',
     title: 'משמרות ואילוצים',
     lead: 'לוחצים על כרטיס המשמרת: הסידור שפורסם, ומה שלא מתאים לכם בשבוע הבא.',
     points: [
@@ -66,7 +70,7 @@ export const TOUR_SLIDES: readonly TourSlide[] = [
     ],
   },
   {
-    key: 'profile', row: 'profile',
+    key: 'profile', row: 'profile', demo: 'profile',
     title: 'הפרופיל שלי',
     lead: 'הפרטים שלכם, תלושי השכר והקוד האישי.',
     points: [
@@ -95,9 +99,9 @@ export const TOUR_ROWS_OFF: readonly { id: TourRowId; he: string }[] = [
 ]
 export const TOUR_SLIDES_OFF: readonly TourSlide[] = [
   { key: 'overview', row: null, title: 'זה אזור הצוות שלכם', lead: 'כל מה שצריך בעבודה במקום אחד. נעבור על זה בקצרה.', points: ['למעלה: עדכונים והתראות שמחכים לכם.', 'מתחת: דיווח על חוסרים, סדנת הקפה ושליחת בקשה להנהלה.', 'מנהלים רואים כאן גם כלי ניהול, לפי התפקיד.'] },
-  { key: 'shortages', row: 'shortages', title: 'נגמר משהו? מדווחים', lead: 'לוחצים על התמונה של מה שנגמר, ואז על ״שליחה״.', points: ['אפשר לבחור כמה פריטים ולשלוח יחד. לא רואים פריט? כותבים למעלה, למשל: ח, ואז חלב.', 'אם משהו רק עומד להיגמר, לוחצים על הרשימה למטה ומשנים.', 'רואים גם מה כבר דווח בסניף ומה כבר הוזמן.'] },
-  { key: 'workshop', row: 'workshop', title: 'סדנת קפה מקצועית', lead: 'המצגת של הסדנה, פתוחה תמיד.', points: ['אפשר לחזור אליה בכל זמן, גם באמצע משמרת.'] },
-  { key: 'feedback', row: 'feedback', title: 'בקשה או משוב', lead: 'כותבים ישירות להנהלה.', points: ['בקשה, רעיון או תקלה באפליקציה.', 'רואים מתי קראו את הפנייה ומתי היא טופלה.'] },
+  { key: 'shortages', row: 'shortages', demo: 'shortages', title: 'נגמר משהו? מדווחים', lead: 'לוחצים על התמונה של מה שנגמר, ואז על ״שליחה״.', points: ['אפשר לבחור כמה פריטים ולשלוח יחד. לא רואים פריט? כותבים למעלה, למשל: ח, ואז חלב.', 'אם משהו רק עומד להיגמר, לוחצים על הרשימה למטה ומשנים.', 'רואים גם מה כבר דווח בסניף ומה כבר הוזמן.'] },
+  { key: 'workshop', row: 'workshop', demo: 'workshop', title: 'סדנת קפה מקצועית', lead: 'המצגת של הסדנה, פתוחה תמיד.', points: ['אפשר לחזור אליה בכל זמן, גם באמצע משמרת.'] },
+  { key: 'feedback', row: 'feedback', demo: 'feedback', title: 'בקשה או משוב', lead: 'כותבים ישירות להנהלה.', points: ['בקשה, רעיון או תקלה באפליקציה.', 'רואים מתי קראו את הפנייה ומתי היא טופלה.'] },
   TOUR_SLIDES.find((s) => s.key === 'profile')!,
   { key: 'alerts', row: null, title: 'ההתראות פעילות', lead: 'כך תדעו שמה שדיווחתם עליו הגיע, ועל הודעות מהמנהלים, גם כשהטלפון נעול.', points: TOUR_SLIDES.find((s) => s.key === 'alerts')!.points },
 ]
