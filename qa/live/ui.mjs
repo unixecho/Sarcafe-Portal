@@ -743,7 +743,7 @@ export function uiStage(live, metrics) {
     const s = await open('dana', '/staff/shortages', { width: 360 })
     try {
       const p = s.page
-      const tile = (name) => p.locator('.stk-tile', { has: p.getByText(name, { exact: true }) })
+      const tile = (name) => p.locator('.stk-tile:visible', { has: p.getByText(name, { exact: true }) })
       const cats = p.locator('.stk-catgrid .stk-cat')
       assert.equal(await cats.count(), 8, 'seven categories and "something else"')
       assert.ok(await cats.evaluateAll((list) => list.every((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height >= 60 })), 'every category is on the screen, and large')
@@ -767,6 +767,16 @@ export function uiStage(live, metrics) {
       await tile('כפפות').click()
       await p.getByRole('button', { name: 'לכל הקטגוריות' }).click()
       await cats.first().waitFor()
+      // a long list scrolls inside its sheet: the send button can always be reached
+      for (let i = 0; i < 6; i++) { const t = p.locator('.stk-tiles:visible .stk-tile[aria-pressed="false"]').first(); if (await t.count()) await t.click() }
+      await p.getByRole('region', { name: 'הרשימה לשליחה' }).getByRole('button', { name: /עריכה/ }).click()
+      const sheet = p.getByRole('dialog')
+      await sheet.getByRole('button', { name: /^שליחה/ }).waitFor()
+      await p.waitForTimeout(500)
+      await sheet.getByRole('button', { name: /^שליחה/ }).scrollIntoViewIfNeeded()
+      assert.ok(await sheet.getByRole('button', { name: /^שליחה/ }).evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight }), 'the send button of a long list is out of reach')
+      await p.keyboard.press('Escape')
+      await sheet.waitFor({ state: 'detached', timeout: 8000 })
       await p.getByRole('region', { name: 'הרשימה לשליחה' }).getByRole('button', { name: /שליחה/ }).click()
       await p.locator('.gl-toast--ok').waitFor({ timeout: 8000 })
       const mine = live().db('stock_reports').filter((r) => r.reported_by === ID.dana && r.status === 'open').map((r) => r.item_name)
@@ -777,12 +787,145 @@ export function uiStage(live, metrics) {
       assert.deepEqual(s.errors, [], 'page errors:')
     } finally { await s.close() }
   })
+  // The owner's recording, 2027-01-02: back from a category froze the screen for 0.7 s, then slid the same list over itself.
+  stage.test('category-back', 'חזרה מקטגוריה: מיד, בלי הבהוב ובלי החלקה, בדיוק למקום שבו היינו; מעבר בין עמודים עדיין מחליק', 'e2e', async () => {
+    for (const [who, url] of [['dana', '/staff/shortages'], ['owner', '/owner/shortages/catalog']]) {
+      const s = await open(who, url, { width: 390, height: 600 })
+      try {
+        const p = s.page
+        await p.evaluate(() => {
+          window.__slides = 0
+          const real = document.startViewTransition?.bind(document)
+          if (real) document.startViewTransition = (cb) => { window.__slides++; return real(cb) }
+        })
+        // what each painted frame showed from the moment of going back
+        const back = (how) => p.evaluate(async (how) => {
+          const frames = []
+          const look = () => frames.push({ open: !!document.querySelector('.stk-open'), y: Math.round(scrollY), blank: [...document.querySelectorAll('.stk-catgrid .stk-pic img')].filter((i) => !i.complete || !i.naturalWidth).length })
+          if (how === 'button') document.querySelector('.stk-open__back').click(); else history.back()
+          const t0 = performance.now()
+          await new Promise((done) => { const tick = () => { look(); if (performance.now() - t0 > 900) done(); else requestAnimationFrame(tick) }; requestAnimationFrame(tick) })
+          return frames
+        }, how)
+        for (const how of ['button', 'phone']) {
+          const cat = p.locator('.stk-cat', { hasText: 'ניקיון וציוד' })
+          await cat.scrollIntoViewIfNeeded()
+          await p.evaluate(() => window.scrollBy(0, 60))
+          const y = await p.evaluate(() => Math.round(scrollY))
+          assert.ok(y > 0, 'scrolled down before opening')
+          await cat.evaluate((el) => el.click()) // no scrolling by the test itself
+          await p.locator('.stk-open').waitFor()
+          assert.equal(await p.evaluate(() => scrollY), 0, 'the category opens at its top')
+          const frames = (await back(how)).filter((f) => !f.open)
+          assert.ok(frames.length > 5, `${url} ${how}: the categories are back`)
+          assert.deepEqual(frames.filter((f) => Math.abs(f.y - y) > 1 || f.blank).slice(0, 3), [], `${url} ${how}: a frame at another place or without its photos (was at ${y}):`)
+          assert.equal(await p.evaluate(() => window.__slides), 0, `${url} ${how}: a page slide played`)
+        }
+        assert.deepEqual(s.errors, [], 'page errors:')
+        // a real page change still slides, forward and back
+        if (who === 'dana' && await p.evaluate(() => 'startViewTransition' in document)) {
+          await p.evaluate(() => { const a = document.createElement('a'); a.href = '/staff/settings'; document.body.append(a); a.click(); a.remove() })
+          await p.waitForURL('**/staff/settings')
+          await p.waitForTimeout(900)
+          assert.equal(await p.evaluate(() => window.__slides), 1, 'forward to another page')
+          await p.goBack()
+          await p.waitForURL('**/staff/shortages')
+          await p.waitForTimeout(900)
+          assert.equal(await p.evaluate(() => window.__slides), 2, 'back to another page')
+        }
+      } finally { await s.close() }
+    }
+  })
+  stage.test('shortage-kinds', 'סוגים: הבעלים מוסיפים סוגי עוגיות ברצף, והעובדים בוחרים בדיוק מה נגמר, או ״הכול״', 'e2e', async () => {
+    const tileOf = (p, name) => p.locator('.stk-tile:visible', { has: (p.page?.() ?? p).getByText(name, { exact: true }) })
+    const o = await open('owner', '/owner/shortages/catalog', { width: 360 })
+    try {
+      const p = o.page, sheet = p.getByRole('dialog')
+      await p.locator('.stk-cat', { hasText: 'אוכל ומאפים' }).click()
+      await tileOf(p, 'עוגיות').click()
+      const line = sheet.getByLabel('סוג חדש של עוגיות')
+      for (const name of ['שוקולד צ׳יפס', 'חמאה', 'טחינה']) {
+        await line.fill(name)
+        await line.press('Enter')
+        await sheet.getByRole('button', { name, exact: true }).waitFor({ timeout: 8000 })
+        assert.equal(await line.inputValue(), '', 'ready for the next one')
+      }
+      await p.waitForTimeout(900)
+      assert.deepEqual((await auditScreen(p)).failures.map((f) => `${f.text} ${f.ratio}`), [], 'contrast in the item sheet:')
+      await sheet.getByText('אפשרויות נוספות').click()
+      await sheet.getByLabel('עוד מילים לחיפוש').scrollIntoViewIfNeeded()
+      await p.waitForTimeout(300)
+      assert.deepEqual((await auditScreen(p)).failures.map((f) => `${f.text} ${f.ratio}`), [], 'contrast with "more options" open:')
+      await sheet.getByText('אפשרויות נוספות').click()
+      assert.ok((await overflowX(p)) <= 0, 'horizontal overflow')
+      await sheet.getByRole('button', { name: 'טחינה', exact: true }).click()
+      await sheet.getByLabel('שם', { exact: true }).fill('עוגיות טחינה ושומשום')
+      await sheet.getByRole('button', { name: 'שמירה' }).click()
+      await sheet.getByRole('button', { name: 'טחינה ושומשום', exact: true }).waitFor({ timeout: 8000 }) // back at the cookies
+      await sheet.getByRole('button', { name: 'שמירה' }).click()
+      await sheet.waitFor({ state: 'detached', timeout: 8000 })
+      assert.match(await tileOf(p, 'עוגיות').innerText(), /3 סוגים/)
+      assert.deepEqual(o.errors, [], 'page errors:')
+    } finally { await o.close() }
+    const s = await open('dana', '/staff/shortages', { width: 360 })
+    try {
+      const p = s.page, sheet = p.getByRole('dialog')
+      await p.locator('.stk-cat', { hasText: 'אוכל ומאפים' }).click()
+      await tileOf(p, 'עוגיות').click()
+      await sheet.getByRole('heading', { name: 'עוגיות: מה בדיוק נגמר?' }).waitFor()
+      await p.waitForTimeout(900)
+      assert.deepEqual((await auditScreen(p)).failures.map((f) => `${f.text} ${f.ratio}`), [], 'contrast in the kinds sheet:')
+      const all = sheet.getByRole('button', { name: /הכול נגמר/ })
+      await all.click()
+      assert.equal(await all.getAttribute('aria-pressed'), 'true')
+      await tileOf(sheet, 'חמאה').click()
+      assert.equal(await all.getAttribute('aria-pressed'), 'false', 'one kind replaces "all of them"')
+      await tileOf(sheet, 'שוקולד צ׳יפס').click()
+      await sheet.getByRole('button', { name: 'המשך' }).click()
+      await sheet.waitFor({ state: 'detached', timeout: 8000 })
+      assert.match(await tileOf(p, 'עוגיות').innerText(), /נבחרו 2/)
+      // the search opens the same choice, and finds a kind by its own name
+      const box = p.getByRole('combobox')
+      await box.fill('עוגיות')
+      await p.getByRole('option').first().waitFor()
+      await box.press('Enter')
+      await sheet.getByRole('heading', { name: 'עוגיות: מה בדיוק נגמר?' }).waitFor()
+      await sheet.getByRole('button', { name: 'המשך' }).click()
+      await sheet.waitFor({ state: 'detached', timeout: 8000 })
+      await box.fill('שומשום')
+      assert.match(await p.getByRole('option').first().innerText(), /עוגיות טחינה ושומשום/)
+      await box.fill('')
+      await p.getByRole('region', { name: 'הרשימה לשליחה' }).getByRole('button', { name: /שליחה/ }).click()
+      await p.locator('.gl-toast--ok').waitFor({ timeout: 8000 })
+      const mine = live().db('stock_reports').filter((r) => r.reported_by === ID.dana && r.status === 'open' && /עוגי/.test(r.item_name)).map((r) => r.item_name).sort()
+      assert.deepEqual(mine, ['עוגיות חמאה', 'עוגיות שוקולד צ׳יפס'])
+      assert.ok((await overflowX(p)) <= 0, 'horizontal overflow')
+      assert.deepEqual(s.errors, [], 'page errors:')
+    } finally { await s.close() }
+    // both sheets are readable in all five looks, the green "הוזמן" on a kind included
+    live().db('stock_reports').find((r) => r.status === 'open' && r.item_name === 'עוגיות חמאה').status = 'ordered'
+    try {
+      for (const look of LOOKS) for (const [who, url] of [['dana', '/staff/shortages'], ['owner', '/owner/shortages/catalog']]) {
+        setLook(live, who, look)
+        const t = await open(who, url, { width: 360, theme: look })
+        try {
+          await t.page.locator('.stk-cat', { hasText: 'אוכל ומאפים' }).click()
+          await tileOf(t.page, 'עוגיות').click()
+          const first = t.page.getByRole('dialog').getByRole('button', { name: /חמאה/ })
+          await first.waitFor()
+          if (who === 'dana') await first.click()
+          await t.page.waitForTimeout(900)
+          assert.deepEqual((await auditScreen(t.page)).failures.map((f) => `${f.text} ${f.ratio}`), [], `contrast, ${look}, ${url}:`)
+        } finally { await t.close() }
+      }
+    } finally { for (const who of ['dana', 'owner']) setLook(live, who, 'glass') }
+  }, { retry: false })
   stage.test('catalog-simple', 'ניהול הרשימה בלי ידע טכני: שם בלבד והמקום מוצע, אין כפילויות, הסרה עם ביטול, והסרת קטגוריה שואלת קודם', 'e2e', async () => {
     const s = await open('owner', '/owner/shortages/catalog', { width: 360 })
     try {
       const p = s.page
       const sheet = p.getByRole('dialog')
-      const tile = (name) => p.locator('.stk-tile', { has: p.getByText(name, { exact: true }) })
+      const tile = (name) => p.locator('.stk-tile:visible', { has: p.getByText(name, { exact: true }) })
       const closed = () => sheet.waitFor({ state: 'detached', timeout: 8000 })
       const item = (name) => live().db('stock_items').find((i) => i.name === name)
       await p.getByRole('button', { name: 'הוספת פריט חדש' }).click()
@@ -852,6 +995,50 @@ export function uiStage(live, metrics) {
         } finally { await s.close() }
       }
     } finally { branches.splice(branches.indexOf(third), 1) }
+  })
+  stage.test('shortage-guide', 'הדרכה בכניסה הראשונה לדיווח: נפתחת לבד פעם אחת, נקראת בכל המראות, ונפתחת שוב מהכפתור', 'e2e', async () => {
+    const problems = []
+    await Promise.all([['dana', 3], ['owner', 4]].map(async ([who, count]) => {
+      const s = await live().page(who, { width: 360, height: 640, guide: true })
+      try {
+        const p = s.page, sheet = p.getByRole('dialog')
+        await p.goto(live().base + '/staff/shortages', { waitUntil: 'networkidle' })
+        await sheet.getByText(`שלב 1 מתוך ${count}`).waitFor({ timeout: 8000 })
+        for (let i = 1; i <= count; i++) {
+          await sheet.getByText(`שלב ${i} מתוך ${count}`).waitFor()
+          await p.waitForTimeout(450)
+          const button = sheet.getByRole('button', { name: i === count ? 'הבנתי, מתחילים' : 'הבא' })
+          const box = await button.boundingBox()
+          if (!box || box.y + box.height > 640) problems.push(`${who} step ${i}: the button is off a small screen`)
+          if (await sheet.locator('.stk-guide').evaluate((el) => el.scrollWidth > el.clientWidth)) problems.push(`${who} step ${i}: wider than the screen`)
+          await button.click()
+        }
+        await sheet.waitFor({ state: 'detached' })
+        await p.reload({ waitUntil: 'networkidle' })
+        await p.waitForTimeout(1200)
+        if (await sheet.count()) problems.push(`${who}: opened a second time by itself`)
+        await p.getByRole('button', { name: 'איך מדווחים?' }).click()
+        await sheet.getByText(`שלב 1 מתוך ${count}`).waitFor()
+        await sheet.getByRole('button', { name: 'דילוג' }).click()
+        await sheet.waitFor({ state: 'detached' })
+        if (s.errors.length) problems.push(`${who}: ${s.errors[0]}`)
+      } finally { await s.close() }
+    }))
+    for (const look of LOOKS) {
+      setLook(live, 'dana', look)
+      const s = await open('dana', '/staff/shortages', { width: 360, guide: true })
+      try {
+        const sheet = s.page.getByRole('dialog')
+        for (let i = 1; i <= 3; i++) {
+          await sheet.getByText(`שלב ${i} מתוך 3`).waitFor({ timeout: 8000 })
+          await s.page.waitForTimeout(500)
+          problems.push(...(await auditScreen(s.page)).failures.map((f) => `${look} step ${i}: ${f.text} ${f.ratio}`))
+          if (i < 3) await sheet.getByRole('button', { name: 'הבא' }).click()
+        }
+      } finally { await s.close() }
+    }
+    setLook(live, 'dana', 'glass')
+    assert.deepEqual(problems, [], 'problems:')
   })
   stage.test('minute-apart', 'טלפון שהשעון שלו מקדים בכמה דקות: "לפני X דק׳" לא שובר את מסכי החוסרים והפניות', 'e2e', async () => {
     live().db('staff_feedback').push({ id: randomUUID(), staff_id: ID.dana, staff_name: 'דנה', branch_id: ID.gh, kind: 'request', message: 'אפשר עוד מגבות?', status: 'new', created_at: nowIso() })

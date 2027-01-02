@@ -8,7 +8,7 @@ import Seg from '@/components/glass/Seg'
 import { glassToast } from '@/components/glass/toast'
 import { haptic } from '@/lib/haptics'
 import { agoHe, highlight, norm } from '@/lib/text/fold'
-import { LEVEL_LABEL, MAX_LINES, MAX_NAME, MAX_NOTE, cleanText, popularStock, searchStock, stockTree, weightOf, type StockCatalog, type StockItem, type StockLevel } from '@/lib/stock/search'
+import { LEVEL_LABEL, MAX_LINES, MAX_NAME, MAX_NOTE, cleanText, kindLabel, kindsByItem, popularStock, searchStock, stockTree, weightOf, type StockCatalog, type StockItem, type StockLevel } from '@/lib/stock/search'
 import { categoryPicture, itemPicture } from '@/lib/stock/picture'
 import type { StockBranch, StockReport } from '@/lib/stock/types'
 import { api, messageOf } from './api'
@@ -19,7 +19,7 @@ import './stock.css'
 // Made for people who do not like phones (owner, same day): everything is a big tile with a picture, the most common items first, then
 // every category at once (nothing scrolls sideways); a category opens to all its items, already grouped. Typing replaces all that with
 // the ranked matches (Enter takes the first). A tap adds the item as "נגמר"; "עריכה" at the bottom changes it to "עומד להיגמר" or adds
-// a note. The send button names the branch, always.
+// a note. The send button names the branch, always. An item with kinds ("עוגיות") opens them first: which ones ran out, or all of them.
 
 type Line = { key: string; itemId: string | null; name: string; level: StockLevel; note: string }
 const BRANCH_KEY = 'sarcafe.stock-branch'
@@ -40,6 +40,9 @@ export default function ShortageReporter({ catalog, branches, initialOpen, fixed
   const { openId, openCategory, closeCategory } = useOpenCategory()
   const [lines, setLines] = useState<Line[]>([])
   const [tray, setTray] = useState(false)
+  // the item whose kinds are being chosen; it stays while the sheet slides away
+  const [asked, setAsked] = useState<StockItem | null>(null)
+  const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
 
   // The branch chosen last time on this phone; the send button names it, so a wrong one is seen before it is used.
@@ -59,6 +62,7 @@ export default function ShortageReporter({ catalog, branches, initialOpen, fixed
   const reports = useMemo(() => (here ? open.filter((r) => r.branchId === here.id) : []), [open, here])
   const reportOf = useMemo(() => new Map(reports.filter((r) => r.itemId).map((r) => [r.itemId!, r])), [reports])
   const tree = useMemo(() => stockTree(catalog), [catalog])
+  const kinds = useMemo(() => kindsByItem(catalog), [catalog])
   const categoryName = useMemo(() => new Map(catalog.categories.map((c) => [c.id, c.name])), [catalog])
   const typed = cleanText(q, MAX_NAME)
   const results = useMemo(() => (typed ? searchStock(typed, catalog) : []), [typed, catalog])
@@ -68,22 +72,32 @@ export default function ShortageReporter({ catalog, branches, initialOpen, fixed
   useEffect(() => setActive(0), [typed])
 
   const has = useCallback((itemId: string) => lines.some((l) => l.itemId === itemId), [lines])
-  const toggle = useCallback((item: StockItem) => {
+  /** `instead`: what this choice replaces ("all the cookies" and "the chocolate ones" are never both on the list). */
+  const toggle = useCallback((item: StockItem, instead: (string | null | undefined)[] = []) => {
     haptic()
-    setLines((list) => {
-      if (list.some((l) => l.itemId === item.id)) return list.filter((l) => l.itemId !== item.id)
+    setLines((all) => {
+      if (all.some((l) => l.itemId === item.id)) return all.filter((l) => l.itemId !== item.id)
+      const list = all.filter((l) => !l.itemId || !instead.includes(l.itemId))
       if (list.length >= MAX_LINES) { glassToast(`אפשר לשלוח עד ${MAX_LINES} פריטים בכל פעם`, 'bad'); return list }
       return [...list, { key: item.id, itemId: item.id, name: item.name, level: 'out', note: '' }]
     })
   }, [])
+  const kindsOf = (item: StockItem) => kinds.get(item.id) ?? []
+  function tap(item: StockItem) {
+    if (!kindsOf(item).length) return toggle(item, [item.parentItemId])
+    haptic()
+    setAsked(item)
+    setAsking(true)
+  }
   function addFree(name: string) {
     haptic()
     setLines((list) => (list.length >= MAX_LINES || list.some((l) => norm(l.name) === norm(name)) ? list : [...list, { key: `t:${norm(name)}`, itemId: null, name, level: 'out', note: '' }]))
   }
   function takeResult(index: number) {
     const item = results[index]
-    if (item) { if (!has(item.id)) toggle(item) } else if (free) addFree(typed); else return
+    if (item) { if (!has(item.id)) tap(item) } else if (free) addFree(typed); else return
     setQ('')
+    if (item && kindsOf(item).length) return input.current?.blur() // its kinds are open now, not the keyboard
     input.current?.focus()
   }
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
@@ -122,10 +136,18 @@ export default function ShortageReporter({ catalog, branches, initialOpen, fixed
     const report = reportOf.get(item.id)
     return report ? <Pill tiny tone={report.status === 'ordered' ? 'ok' : 'quiet'}>{report.status === 'ordered' ? 'הוזמן' : 'כבר דווח'}</Pill> : null
   }
-  const tile = (item: StockItem) => <ItemTile key={item.id} picture={itemPicture(item, catalog)} name={item.name} on={has(item.id)} note={state(item)} onClick={() => toggle(item)} />
+  const pickedKinds = (item: StockItem) => kindsOf(item).filter((k) => has(k.id)).length
+  const noteOf = (item: StockItem) => {
+    const list = kindsOf(item)
+    if (!list.length) return state(item)
+    const chosen = pickedKinds(item), reported = list.filter((k) => reportOf.has(k.id)).length
+    if (chosen) return <Pill tiny>{chosen === 1 ? 'נבחר סוג אחד' : `נבחרו ${chosen}`}</Pill>
+    return state(item) ?? (reported ? <Pill tiny tone="quiet">{reported === 1 ? 'דווח סוג אחד' : `דווחו ${reported}`}</Pill> : <small>{list.length === 1 ? 'סוג אחד' : `${list.length} סוגים`}</small>)
+  }
+  const tile = (item: StockItem) => <ItemTile key={item.id} picture={itemPicture(item, catalog)} name={item.name} on={has(item.id) || pickedKinds(item) > 0} opens={kindsOf(item).length > 0} note={noteOf(item)} onClick={() => tap(item)} />
   const shown = tree.find((t) => t.category.id === openId)
   const itemsOf = (t: (typeof tree)[number]) => [...t.items, ...t.groups.flatMap((g) => g.items)]
-  const picked = (t: (typeof tree)[number]) => itemsOf(t).filter((i) => has(i.id)).length
+  const picked = (t: (typeof tree)[number]) => itemsOf(t).reduce((n, i) => n + (has(i.id) ? 1 : 0) + pickedKinds(i), 0)
 
   return (
     <div className="stk">
@@ -159,7 +181,7 @@ export default function ShortageReporter({ catalog, branches, initialOpen, fixed
                   <strong>{highlight(item.name, typed).map((p, n) => (p.m ? <mark key={n}>{p.t}</mark> : <span key={n}>{p.t}</span>))}</strong>
                   <small>{categoryName.get(item.categoryId)}</small>
                 </span>
-                {has(item.id) ? <Pill tiny>ברשימה</Pill> : state(item)}
+                {has(item.id) ? <Pill tiny>ברשימה</Pill> : noteOf(item)}
                 <span className="stk-row__mark" aria-hidden="true">{has(item.id) ? <Check size={17} strokeWidth={3} /> : <Plus size={17} />}</span>
               </button>
             ))}
@@ -183,8 +205,8 @@ export default function ShortageReporter({ catalog, branches, initialOpen, fixed
           ))}
           {!itemsOf(shown).length && <p className="gl-note">אין עדיין פריטים כאן. אפשר לכתוב למעלה מה נגמר.</p>}
         </>
-      ) : (
-        <>
+      ) : null}
+      <div className="stk" hidden={Boolean(typed || shown)}>
           <section className="stk-group" aria-labelledby={`${uid}-common`}>
             <h2 id={`${uid}-common`} className="gl-label">הכי נפוצים</h2>
             <div className="stk-tiles">{popularStock(catalog, 6).map(tile)}</div>
@@ -199,8 +221,7 @@ export default function ShortageReporter({ catalog, branches, initialOpen, fixed
               <CategoryTile picture={null} name="משהו אחר" hint="כותבים מה נגמר" onClick={() => { input.current?.focus(); window.scrollTo(0, 0) }} />
             </div>
           </section>
-        </>
-      )}
+      </div>
 
       {here && !typed && !shown && (
         <section className="stk-group" aria-labelledby={`${uid}-open`}>
@@ -234,6 +255,22 @@ export default function ShortageReporter({ catalog, branches, initialOpen, fixed
           </div>
         </>
       )}
+
+      <SheetShell open={asking && asked !== null} onClose={() => setAsking(false)} labelledBy={`${uid}-kinds`} className="gl-sheet">
+        {asked && (
+          <div className="stk-sheet">
+            <h2 id={`${uid}-kinds`}>{asked.name}: מה בדיוק נגמר?</h2>
+            <p>אפשר לסמן כמה סוגים.</p>
+            <div className="stk-tiles">
+              {kindsOf(asked).map((k) => <ItemTile key={k.id} picture={itemPicture(k, catalog)} name={kindLabel(asked.name, k.name)} on={has(k.id)} note={state(k)} onClick={() => toggle(k, [asked.id])} />)}
+            </div>
+            <button type="button" className={`stk-cat stk-cat--pick${has(asked.id) ? ' is-on' : ''}`} aria-pressed={has(asked.id)} onClick={() => toggle(asked, kindsOf(asked).map((k) => k.id))}>
+              <Pic of={itemPicture(asked, catalog)} /><span className="stk-cat__copy"><strong>הכול נגמר</strong><small>או שלא יודעים איזה סוג</small></span>{has(asked.id) && <Check size={20} strokeWidth={3} aria-hidden="true" />}
+            </button>
+            <button type="button" className="stk-send stk-send--wide press" onClick={() => setAsking(false)}>{has(asked.id) || pickedKinds(asked) ? 'המשך' : 'סגירה'}</button>
+          </div>
+        )}
+      </SheetShell>
 
       <SheetShell open={tray && lines.length > 0} onClose={() => setTray(false)} labelledBy={`${uid}-tray`} className="gl-sheet">
         <div className="stk-sheet">

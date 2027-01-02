@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import GlassDashboardShell from '@/components/glass/GlassDashboardShell'
 import PageHead from '@/components/stock/PageHead'
+import ShortageGuide from '@/components/stock/ShortageGuide'
 import ShortageReporter from '@/components/stock/ShortageReporter'
 import { isDeveloper } from '@/lib/checklists/developer'
 import { hasAnyMenuEditAccess, isOp } from '@/lib/staff/access'
@@ -21,6 +22,7 @@ export default async function StaffShortagesPage() {
   return (
     <GlassDashboardShell title="Sarcafe צוות" account={{ developer: isDeveloper(me), manager: hasAnyMenuEditAccess(me) }} branchSlug={fixed?.slug ?? null}>
       <PageHead title="דיווח על חוסרים" sub={fixed ? `מה נגמר או עומד להיגמר ב${fixed.name}?` : 'מה נגמר או עומד להיגמר?'} back={{ href: '/staff', label: 'חזרה למסך הבית' }} />
+      <ShortageGuide staffId={me.id} branchNames={fixed ? [] : branches.map((b) => b.name)} sendTo={(fixed ?? branches[0])?.name ?? ''} />
       <ShortageReporter catalog={catalog} branches={branches} initialOpen={open} fixedBranch={fixed?.slug ?? null} />
     </GlassDashboardShell>
   )

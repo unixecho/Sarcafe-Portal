@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { ApiError, BadRequest, NotFound } from '@/lib/http/errors'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { norm } from '@/lib/text/fold'
-import { cleanText, MAX_NAME } from './search'
+import { cleanText, kindName, MAX_NAME } from './search'
 
 // Adding, renaming, moving and removing what employees can report (owner, general manager, developer). Removing hides: old reports
 // keep their item, and adding the same name again brings the old entry back with what it learned.
@@ -21,6 +21,7 @@ export const catalogAction = z.discriminatedUnion('action', [
   z.object({ action: z.literal('move_category'), id: z.guid(), by: z.union([z.literal(-1), z.literal(1)]) }),
   z.object({ action: z.literal('remove_category'), id: z.guid() }),
   z.object({ action: z.literal('add_item'), categoryId: z.guid(), name: itemName }),
+  z.object({ action: z.literal('add_kind'), itemId: z.guid(), name: itemName }),
   z.object({ action: z.literal('edit_item'), id: z.guid(), name: itemName, categoryId: z.guid(), keywords, popularity }),
   z.object({ action: z.literal('remove_item'), id: z.guid() }),
 ])
@@ -40,6 +41,26 @@ async function siblings(service: Service, parentId: string | null) {
   const { data, error } = await (parentId ? base.eq('parent_id', parentId) : base.is('parent_id', null)).order('sort_order')
   if (error) throw failed()
   return (data ?? []) as { id: string; name: string; sort_order: number }[]
+}
+
+type ItemRow = { id: string; name: string; category_id: string; parent_item_id: string | null; active: boolean; updated_at: string }
+const ITEM = 'id, name, category_id, parent_item_id, active, updated_at'
+async function activeItem(service: Service, id: string): Promise<ItemRow> {
+  const { data, error } = await service.from('stock_items').select(ITEM).eq('id', id).eq('active', true).maybeSingle()
+  if (error) throw failed()
+  if (!data) throw NotFound('הפריט לא נמצא')
+  return data as ItemRow
+}
+/** Every row with this name, the removed ones included. */
+async function named(service: Service, name: string): Promise<ItemRow[]> {
+  const { data, error } = await service.from('stock_items').select(ITEM).ilike('name', name.replace(/[\\%_]/g, (c) => `\\${c}`)).limit(5)
+  if (error) throw failed()
+  return (data ?? []) as ItemRow[]
+}
+async function activeKinds(service: Service, itemId: string): Promise<{ id: string; name: string }[]> {
+  const { data, error } = await service.from('stock_items').select('id, name').eq('parent_item_id', itemId).eq('active', true).limit(200)
+  if (error) throw failed()
+  return (data ?? []) as { id: string; name: string }[]
 }
 
 export async function applyCatalogAction(service: Service, staffId: string, a: CatalogAction): Promise<void> {
@@ -80,27 +101,63 @@ export async function applyCatalogAction(service: Service, staffId: string, a: C
     }
     case 'add_item': {
       await activeCategory(service, a.categoryId)
-      const same = await service.from('stock_items').select('id, name, active').ilike('name', a.name.replace(/[\\%_]/g, (c) => `\\${c}`)).limit(5)
-      if (same.error) throw failed()
-      const rows = (same.data ?? []) as { id: string; active: boolean }[]
+      const rows = await named(service, a.name)
       if (rows.some((r) => r.active)) throw taken(a.name)
-      const { error } = rows[0]
-        ? await service.from('stock_items').update({ active: true, name: a.name, category_id: a.categoryId, ...stamp }).eq('id', rows[0].id)
+      const old = rows[0]
+      const { error } = old
+        ? await service.from('stock_items').update({ active: true, name: a.name, category_id: a.categoryId, parent_item_id: null, ...stamp }).eq('id', old.id)
         : await service.from('stock_items').insert({ name: a.name, category_id: a.categoryId, sort_order: 1000, popularity: 30, updated_by: staffId })
       if (error) throw error.code === '23505' ? taken(a.name) : failed()
+      // the kinds that were removed together with it (the same write, so the same time) come back with it; one removed earlier does not
+      if (old) {
+        const kinds = await service.from('stock_items').update({ active: true, category_id: a.categoryId, ...stamp }).eq('parent_item_id', old.id).eq('active', false).eq('updated_at', old.updated_at)
+        if (kinds.error) throw failed()
+      }
+      return
+    }
+    case 'add_kind': {
+      const item = await activeItem(service, a.itemId)
+      if (item.parent_item_id) throw BadRequest('אפשר להוסיף סוגים רק לפריט עצמו.')
+      const name = kindName(item.name, a.name)
+      if (name.length > MAX_NAME) throw BadRequest('השם ארוך מדי. נסו שם קצר יותר.')
+      const rows = await named(service, name)
+      const live = rows.find((r) => r.active)
+      // already on the list as an item of its own: it moves under this one. Already a kind, or an item with kinds: it stays where it is.
+      if (live && (live.id === item.id || live.parent_item_id || (await activeKinds(service, live.id)).length)) throw taken(name)
+      const row = live ?? rows[0]
+      const place = { name, category_id: item.category_id, parent_item_id: item.id }
+      const { error } = row
+        ? await service.from('stock_items').update({ active: true, ...place, ...stamp }).eq('id', row.id)
+        : await service.from('stock_items').insert({ ...place, sort_order: 1000, popularity: 10, updated_by: staffId })
+      if (error) throw error.code === '23505' ? taken(name) : failed()
       return
     }
     case 'edit_item': {
-      await activeCategory(service, a.categoryId)
-      const { data, error } = await service.from('stock_items').update({ name: a.name, category_id: a.categoryId, keywords: a.keywords, popularity: a.popularity, ...stamp }).eq('id', a.id).eq('active', true).select('id')
+      const item = await activeItem(service, a.id)
+      const categoryId = item.parent_item_id ? item.category_id : a.categoryId // a kind stays with its item
+      await activeCategory(service, categoryId)
+      // Renamed: "עוגיות שוקולד" follows "עוגיות". The kinds go first, so a try that stopped half way is finished by saving again.
+      if (!item.parent_item_id && item.name !== a.name) {
+        const follow = (await activeKinds(service, item.id)).filter((k) => k.name.startsWith(`${item.name} `)).map((k) => ({ id: k.id, name: a.name + k.name.slice(item.name.length) }))
+        if (follow.some((k) => k.name.length > MAX_NAME)) throw BadRequest('השם ארוך מדי יחד עם שמות הסוגים. נסו שם קצר יותר.')
+        const writes = await Promise.all(follow.map((k) => service.from('stock_items').update({ name: k.name, ...stamp }).eq('id', k.id)))
+        const bad = writes.findIndex((w) => w.error)
+        if (bad >= 0) throw writes[bad]!.error!.code === '23505' ? taken(follow[bad]!.name) : failed()
+      }
+      const { data, error } = await service.from('stock_items').update({ name: a.name, category_id: categoryId, keywords: a.keywords, popularity: a.popularity, ...stamp }).eq('id', a.id).eq('active', true).select('id')
       if (error) throw error.code === '23505' ? taken(a.name) : failed()
       if (!data?.length) throw NotFound('הפריט לא נמצא')
+      if (categoryId !== item.category_id) {
+        const moved = await service.from('stock_items').update({ category_id: categoryId, ...stamp }).eq('parent_item_id', item.id).eq('active', true)
+        if (moved.error) throw failed()
+      }
       return
     }
     case 'remove_item': {
-      const { data, error } = await service.from('stock_items').update({ active: false, ...stamp }).eq('id', a.id).eq('active', true).select('id')
+      // with its kinds, in one write
+      const { data, error } = await service.from('stock_items').update({ active: false, ...stamp }).or(`id.eq.${a.id},parent_item_id.eq.${a.id}`).eq('active', true).select('id')
       if (error) throw failed()
-      if (!data?.length) throw NotFound('הפריט לא נמצא')
+      if (!data?.some((r) => r.id === a.id)) throw NotFound('הפריט לא נמצא')
     }
   }
 }

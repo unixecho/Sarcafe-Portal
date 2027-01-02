@@ -47,7 +47,10 @@ export const PHOTOS = [...new Set([FALLBACK.photo, ...RULES.map(([, photo]) => p
 export const photoUrl = (photo: string) => `/stock/${photo}.webp`
 export const categoryPicture = (category: Pick<StockCategory, 'name'> | undefined, parent?: Pick<StockCategory, 'name'>): Picture => (category && shownFor(category.name)) ?? (parent && shownFor(parent.name)) ?? FALLBACK
 /** By the name; then by the other words people type for it; then the picture of where it is kept. */
-export function itemPicture(item: Pick<StockItem, 'name'> & Partial<Pick<StockItem, 'keywords' | 'categoryId'>>, catalog?: StockCatalog): Picture {
+export function itemPicture(item: Pick<StockItem, 'name'> & Partial<Pick<StockItem, 'keywords' | 'categoryId' | 'parentItemId'>>, catalog?: StockCatalog): Picture {
+  // a kind looks like the thing it is a kind of: "עוגיות שוקולד" are cookies, not a bar of chocolate
+  const main = item.parentItemId ? catalog?.items.find((i) => i.id === item.parentItemId) : undefined
+  if (main) return itemPicture({ ...main, parentItemId: null }, catalog)
   const byWord = shownFor(item.name) ?? (item.keywords ?? []).map(shownFor).find(Boolean)
   if (byWord) return sized(byWord, item.name)
   const category = catalog?.categories.find((c) => c.id === item.categoryId)

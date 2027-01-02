@@ -5,7 +5,8 @@ import { distance, norm, words } from '@/lib/text/fold'
 
 export type StockLevel = 'out' | 'low'
 export type StockCategory = { id: string; parentId: string | null; name: string; order: number }
-export type StockItem = { id: string; categoryId: string; name: string; keywords: string[]; order: number; popularity: number; reports: number }
+/** `parentItemId`: this item is a KIND of another one ("עוגיות שוקולד צ׳יפס" of "עוגיות"). One level only. */
+export type StockItem = { id: string; categoryId: string; parentItemId?: string | null; name: string; keywords: string[]; order: number; popularity: number; reports: number }
 export type StockCatalog = { categories: StockCategory[]; items: StockItem[] }
 
 export const LEVEL_LABEL: Record<StockLevel, string> = { out: 'נגמר', low: 'עומד להיגמר' }
@@ -16,6 +17,28 @@ export const MAX_NOTE = 200
 /** How likely an item is to be the one meant: what the owner set, plus what the branches keep reporting (levels off, so one busy
  *  month never buries everything else). */
 export const weightOf = (item: StockItem): number => item.popularity + Math.min(30, Math.log2(1 + Math.max(0, item.reports)) * 5)
+/** What stands on its own on the screen: not the kinds. What the branches report of its kinds counts for the item itself. */
+export function mainItems(catalog: StockCatalog): StockItem[] {
+  const ids = new Set(catalog.items.map((i) => i.id))
+  const fromKinds = new Map<string, number>()
+  for (const i of catalog.items) if (i.parentItemId) fromKinds.set(i.parentItemId, (fromKinds.get(i.parentItemId) ?? 0) + i.reports)
+  return catalog.items.filter((i) => !i.parentItemId || !ids.has(i.parentItemId)).map((i) => (fromKinds.has(i.id) ? { ...i, reports: i.reports + fromKinds.get(i.id)! } : i))
+}
+/** Item id → its kinds, the most needed first. */
+export function kindsByItem(catalog: StockCatalog): Map<string, StockItem[]> {
+  const map = new Map<string, StockItem[]>()
+  for (const i of [...catalog.items].sort(byWeight)) if (i.parentItemId) map.set(i.parentItemId, [...(map.get(i.parentItemId) ?? []), i])
+  return map
+}
+/** The name a kind is stored and reported under: "שוקולד" under "עוגיות" is "עוגיות שוקולד"; what already says it ("עוגיית חמאה") stays. */
+export function kindName(item: string, kind: string): string {
+  const a = words(item)[0] ?? '', b = words(kind)[0] ?? ''
+  let same = 0
+  while (same < a.length && a[same] === b[same]) same++
+  return same >= 3 && same >= a.length / 2 ? kind : `${item} ${kind}`
+}
+/** What is written on its tile, under the item's own title: "שוקולד". */
+export const kindLabel = (item: string, full: string): string => (full.startsWith(`${item} `) ? full.slice(item.length + 1) : full)
 const byWeight = (a: StockItem, b: StockItem) => weightOf(b) - weightOf(a) || a.order - b.order || a.name.localeCompare(b.name, 'he')
 
 function tokenScore(t: string, item: { name: string[]; keys: string[][] }): number {
@@ -70,14 +93,15 @@ export function searchStock(q: string, catalog: StockCatalog, limit = 8): StockI
 }
 
 /** What people report most, for the screen before anything is typed. */
-export const popularStock = (catalog: StockCatalog, limit = 12): StockItem[] => [...catalog.items].sort(byWeight).slice(0, limit)
+export const popularStock = (catalog: StockCatalog, limit = 12): StockItem[] => mainItems(catalog).sort(byWeight).slice(0, limit)
 
 export type StockGroup = { category: StockCategory; items: StockItem[] }
 export type StockBranchOfTree = { category: StockCategory; items: StockItem[]; groups: StockGroup[] }
 /** Category → sub-categories → items, in the owner's order; items by how often they are needed. */
 export function stockTree(catalog: StockCatalog): StockBranchOfTree[] {
   const inOrder = (a: StockCategory, b: StockCategory) => a.order - b.order || a.name.localeCompare(b.name, 'he')
-  const of = (id: string) => catalog.items.filter((i) => i.categoryId === id).sort(byWeight)
+  const main = mainItems(catalog)
+  const of = (id: string) => main.filter((i) => i.categoryId === id).sort(byWeight)
   return catalog.categories.filter((c) => !c.parentId).sort(inOrder).map((category) => ({
     category,
     items: of(category.id),

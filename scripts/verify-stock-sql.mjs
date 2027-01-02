@@ -108,6 +108,18 @@ check('a removed item can no longer be reported', await fails(() => submit(maor.
 check('its old reports stay', (await one(`select count(*)::int n from public.stock_reports where item_id=$1`, [straws])).n === 2)
 check('the same active name cannot be added twice', await fails(() => db.query(`insert into public.stock_items(category_id,name) select category_id,' חלב ' from public.stock_items where id=$1`, [milk])))
 
+// ── kinds of an item (20270102120000): "עוגיות שוקולד" under "עוגיות"
+const cookies = await one(`select id, category_id from public.stock_items where name='עוגיות'`)
+const kind = async (name, parent = cookies.id) => (await one(`insert into public.stock_items(category_id,parent_item_id,name) values($1,$2,$3) returning id`, [cookies.category_id, parent, name])).id
+check('no item is a kind before the owner adds one', (await one(`select count(*)::int n from public.stock_items where parent_item_id is not null`)).n === 0)
+const choc = await kind('עוגיות שוקולד'), butter = await kind('עוגיות חמאה')
+const two = await submit(maor.id, scoped, [{ item_id: choc }, { item_id: butter, level: 'low' }])
+check('two kinds are two reports, each with its full name', two.every((r) => r.is_new) && two.map((r) => r.name).join() === 'עוגיות שוקולד,עוגיות חמאה')
+check('"all the cookies" is a report of its own', (await submit(maor.id, scoped, [{ item_id: cookies.id }]))[0].is_new)
+check('an item cannot be a kind of itself', await fails(() => db.query(`update public.stock_items set parent_item_id=id where id=$1`, [cookies.id])))
+await one(`select public.stock_category_remove($1,$2) n`, [cookies.category_id, owner])
+check('removing the group removes the kinds with their item, in the same moment', (await one(`select count(*)::int n from public.stock_items where (id=$1 or parent_item_id=$1) and not active`, [cookies.id])).n === 3 && (await one(`select count(distinct updated_at)::int n from public.stock_items where id=$1 or parent_item_id=$1`, [cookies.id])).n === 1)
+
 // ── feedback
 await db.query(`insert into public.staff_feedback(staff_id,staff_name,kind,message) values($1,'x','request','אפשר סינר חדש?')`, [scoped])
 check('a request is stored as new', (await one(`select status s from public.staff_feedback limit 1`)).s === 'new')
@@ -118,7 +130,7 @@ const snapshot = async () => JSON.stringify([(await one(`select count(*)::int n 
 await db.query(`update public.app_settings set value='{"schedule": true, "checklists": false}' where key='staff_features'`)
 await db.query(`update public.branches set public_listed=true where slug='talmei-elazar'`)
 const was = await snapshot()
-await db.exec(readFileSync(dir + MIGRATION, 'utf8'))
+for (const file of [MIGRATION, '20270102120000_stock_item_kinds.sql']) await db.exec(readFileSync(dir + file, 'utf8'))
 check('running the migration twice adds nothing and brings nothing back', (await snapshot()) === was)
 check("the owner's own choices survive a second run", (await one(`select value from public.app_settings where key='staff_features'`)).value.schedule === true && (await one(`select public_listed p from public.branches where slug='talmei-elazar'`)).p === true)
 

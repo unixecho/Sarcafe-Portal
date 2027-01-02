@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   beginBackTransition,
@@ -18,6 +18,7 @@ import { NAV_START_EVENT, type NavStartDetail } from '@/lib/nav/events'
 export default function PageTransitions() {
   const router = useRouter()
   const pathname = usePathname()
+  const shownPath = useRef(pathname)
 
   useEffect(() => {
     function onClick(event: MouseEvent) {
@@ -58,6 +59,9 @@ export default function PageTransitions() {
     // handler above, so it needs its own View Transition start — see
     // beginBackTransition()'s doc comment for why this was missing before.
     function onPopState() {
+      // "Back" inside one page (an open category, a screen of the cash register) changes no route, so nothing would ever settle the
+      // slide: the screen stood frozen for 700 ms and then slid over itself (owner's recording, 2027-01-02).
+      if (window.location.pathname === shownPath.current) return
       beginBackTransition()
     }
     window.addEventListener('popstate', onPopState)
@@ -69,6 +73,7 @@ export default function PageTransitions() {
   }, [router])
 
   useEffect(() => {
+    shownPath.current = pathname
     settleNavigation()
     recordNavigation(pathname)
   }, [pathname])

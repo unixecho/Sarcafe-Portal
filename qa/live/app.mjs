@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { startStandin, sessionCookie } from '../standin/supabase.mjs'
-import { seed, tokenFor, userFor } from '../standin/seed.mjs'
+import { ID, seed, tokenFor, userFor } from '../standin/seed.mjs'
 import { run, start } from '../lib/exec.mjs'
 import { browserPath } from '../stages/checks.mjs'
 import { clockEnv, clockOffset, browserClockScript, setClock as setQaClock, nowIso } from '../lib/clock.mjs'
@@ -104,12 +104,14 @@ export async function startLive(root, { log = console.log, reuseBuild = false } 
   /** A browser page as someone. `askBranch: true` keeps the once-per-login "which branch?" sheet; by default it was already answered. */
   // `iphone: true` gives the page an iPhone's safe areas (59 px under the status bar and notch, 34 px over the home indicator), as
   // on a real phone with viewport-fit=cover. Plain Chromium has none, which is how a top bar sitting 59 px over the first card was missed.
-  async function page(who, { width = 390, height = 844, theme, reducedMotion = 'no-preference', askBranch = false, iphone = false, userAgent } = {}) {
+  async function page(who, { width = 390, height = 844, theme, reducedMotion = 'no-preference', askBranch = false, guide = false, iphone = false, userAgent } = {}) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: 'he-IL', timezoneId: 'Asia/Jerusalem', reducedMotion, ...(userAgent ? { userAgent } : {}) })
     // the browser keeps the QA clock too (the server renders "today" and the page hydrates it: both must agree)
     if (clockOffset()) await context.addInitScript({ content: browserClockScript() })
     // The install sheet ("add to the home screen", shown once in a plain browser) is marked as seen, so it does not cover the screen under test.
     await context.addInitScript(() => { try { localStorage.setItem('sarcafe:staff-install-intro:v1', 'seen') } catch { /* private */ } })
+    // So is the first-time guide of the shortages screen; `guide: true` is a person who has never seen it.
+    if (!guide) await context.addInitScript((ids) => { try { for (const id of ids) localStorage.setItem(`sarcafe.stock-guide:${id}`, '1') } catch { /* private */ } }, Object.values(ID))
     if (!askBranch) await context.addInitScript(() => { try { sessionStorage.setItem('sarcafe:dashboard-branch-confirmed', '1') } catch { /* private */ } })
     const c = cookieFor(who)
     const cookies = c ? [{ name: c.name, value: c.value, domain: '127.0.0.1', path: '/' }] : []

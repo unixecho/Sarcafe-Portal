@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, Bell, Building2, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ClipboardCheck, FileEdit, MessageCircle, Package, PackageOpen, UsersRound, Wrench } from 'lucide-react'
+import { AlertTriangle, Bell, Building2, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ClipboardCheck, FileEdit, Flag, MessageCircle, Package, PackageOpen, UsersRound, Wrench } from 'lucide-react'
 import SheetShell from '@/components/SheetShell'
 import Seg from '@/components/glass/Seg'
 import { useGlassBranch } from '@/components/glass/BranchContext'
@@ -160,7 +160,7 @@ export function DashboardLiveSkeleton({ branch, features }: { features: StaffFea
 }
 
 function SignalRow({ signal }: { signal: Signal }) {
-  const SignalIcon = SIGNAL_ICONS[signal.id] ?? Bell
+  const SignalIcon = signal.id.startsWith('branch-hidden:') ? Flag : SIGNAL_ICONS[signal.id] ?? Bell
   const tone = SIGNAL_TONE[signal.id]
   const [expanded, setExpanded] = useState(false)
   const icon = <span className={`gl-ico${tone ? ` gl-ico--${tone}` : ''}`} aria-hidden="true"><SignalIcon size={20} strokeWidth={2} /></span>

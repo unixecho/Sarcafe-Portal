@@ -361,6 +361,40 @@ export function featuresStage(live) {
     const gone = await act('owner', { action: 'remove_category', id })
     assert.ok(!gone.json.catalog.items.some((i) => i.name === 'גלידת וניל'), 'its items go with it')
   })
+  stage.test('stock-kinds', 'סוגים של פריט: הוספה, דיווח על סוג אחד בלבד, שינוי שם והעברה יחד עם הפריט, הסרה והחזרה יחד', 'e2e', async () => { fresh()
+    const cookies = stockItemId('cookies')
+    const rows = () => live().db('stock_items').filter((i) => i.parent_item_id === cookies)
+    const row = (name) => live().db('stock_items').find((i) => i.name === name)
+    assert.equal(live().db('stock_items').find((i) => i.id === cookies)?.name, 'עוגיות')
+    assert.status(await act('dana', { action: 'add_kind', itemId: cookies, name: 'שוקולד' }), 403)
+    for (const name of ['שוקולד', 'חמאה', 'טחינה']) assert.status(await act('gm', { action: 'add_kind', itemId: cookies, name }), 200)
+    assert.deepEqual(rows().map((r) => r.name), ['עוגיות שוקולד', 'עוגיות חמאה', 'עוגיות טחינה'])
+    assert.status(await act('owner', { action: 'add_kind', itemId: cookies, name: 'שוקולד' }), 409)
+    assert.status(await act('owner', { action: 'add_kind', itemId: row('עוגיות שוקולד').id, name: 'לבן' }), 400)
+    assert.status(await act('owner', { action: 'add_kind', itemId: cookies, name: 'א'.repeat(58) }), 400)
+    // one that was added before as an item of its own moves under the cookies
+    assert.status(await act('owner', { action: 'add_item', categoryId: row('עוגיות').category_id, name: 'עוגיות גרנולה' }), 200)
+    assert.status(await act('owner', { action: 'add_kind', itemId: cookies, name: 'גרנולה' }), 200)
+    assert.equal(rows().length, 4); assert.equal(live().db('stock_items').filter((i) => i.name === 'עוגיות גרנולה').length, 1)
+    const before = alerts('stock.report').length
+    const sent = await report('dana', [{ itemId: row('עוגיות שוקולד').id, level: 'out' }])
+    assert.status(sent, 200)
+    assert.deepEqual(sent.json.open.filter((r) => /עוגי/.test(r.name)).map((r) => r.name), ['עוגיות שוקולד'], 'only that kind is missing')
+    await alerted('stock.report', before + 3)
+    assert.match(alerts('stock.report').at(-1).body, /עוגיות שוקולד/)
+    // renamed and moved together
+    const cans = live().db('stock_categories').find((c) => c.name === 'פחיות').id
+    assert.status(await act('owner', { action: 'edit_item', id: cookies, name: 'קוקיז', categoryId: cans, keywords: [], popularity: 50 }), 200)
+    assert.deepEqual(rows().map((r) => r.name), ['קוקיז שוקולד', 'קוקיז חמאה', 'קוקיז טחינה', 'קוקיז גרנולה'])
+    assert.ok(rows().every((r) => r.category_id === cans), 'the kinds moved too')
+    // a kind removed before the item stays removed when the item comes back
+    assert.status(await act('owner', { action: 'remove_item', id: row('קוקיז חמאה').id }), 200)
+    await new Promise((r) => setTimeout(r, 5))
+    const gone = await act('owner', { action: 'remove_item', id: cookies })
+    assert.ok(!gone.json.catalog.items.some((i) => i.id === cookies || i.parentItemId === cookies), 'the item went with its kinds')
+    const back = await act('owner', { action: 'add_item', categoryId: cans, name: 'קוקיז' })
+    assert.deepEqual(back.json.catalog.items.filter((i) => i.parentItemId === cookies).map((i) => i.name).sort(), ['קוקיז גרנולה', 'קוקיז טחינה', 'קוקיז שוקולד'])
+  }, { retry: false })
   stage.test('feedback-flow', 'בקשה או משוב: מגיע לבעלים ולמפתח/ת בלבד, והכותב/ת מקבל/ת עדכון כשטופל', 'e2e', async () => { fresh()
     const res = await live().call('/api/staff/feedback', { method: 'POST', as: 'dana', origin: true, body: { kind: 'request', message: 'אפשר עוד מגבות?' } })
     assert.status(res, 200); assert.equal(res.json.items.length, 1)
@@ -398,8 +432,22 @@ export function featuresStage(live) {
       const listed = await live().call('/api/branches')
       assert.ok(!listed.text.includes('maor'), 'still in the public list'); assert.ok(listed.text.includes('givat-haviva'))
       assert.ok((await live().call('/owner/shortages', { as: 'owner' })).text.includes('מאור'), 'the staff side lost the branch')
+      // the owner is reminded, whichever branch is chosen at the top, until it is listed; first the menu, then "show it"
+      const flag = async () => (await live().call('/api/owner/dashboard?branch=givat-haviva', { as: 'owner' })).json.signals.filter((s) => s.id.startsWith('branch-hidden:'))
+      const menu = { id: randomUUID(), slug: 'maor', branch_id: maor.id, draft: {}, published: { categories: [] } }
+      live().db('menus').push(menu)
+      try {
+        const [empty, ...more] = await flag()
+        assert.equal(more.length, 0)
+        assert.match(empty.title, /להכין תפריט למאור/); assert.equal(empty.href, '/owner/editor?branch=maor')
+        assert.ok((await live().call('/owner/dashboard', { as: 'owner' })).text.includes('להכין תפריט למאור'), 'the flag is on the owner home')
+        menu.published = { categories: [{ id: 'c', items: [{ id: 'i' }] }] }
+        const [ready] = await flag()
+        assert.match(ready.title, /התפריט של מאור מוכן/); assert.equal(ready.href, '/owner/branches/maor')
+      } finally { live().db('menus').splice(live().db('menus').indexOf(menu), 1) }
     } finally { await set('owner', true) }
     assert.ok((await live().call('/api/branches')).text.includes('maor'), 'back in the list')
+    assert.ok(!(await live().call('/api/owner/dashboard?branch=givat-haviva', { as: 'owner' })).json.signals.some((s) => s.id.startsWith('branch-hidden:')), 'the reminder is gone once the branch is listed')
   })
   return stage
 }

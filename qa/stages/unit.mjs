@@ -133,6 +133,27 @@ export function unitStage(root) {
     const t0 = performance.now(); for (let i = 0; i < 20; i++) q.searchStock('חלב ש', many)
     assert.ok((performance.now() - t0) / 20 < 40, 'slower than 40 ms on 1,000 items')
   })
+  stage.test('stock-kinds', 'סוגים של פריט: השם המלא בדיווח, השם הקצר על התמונה, הסוגים לא מציפים את המסך, והחיפוש מוצא אותם', 'unit', async () => {
+    const q = m.shortages
+    const raw = stockSeed()
+    const items = raw.items.map((i) => ({ id: i.id, categoryId: i.category_id, parentItemId: null, name: i.name, keywords: i.keywords, order: i.sort_order, popularity: i.popularity, reports: 0 }))
+    const cookies = items.find((i) => i.name === 'עוגיות')
+    const names = { שוקולד: 'עוגיות שוקולד', 'שוקולד צ׳יפס': 'עוגיות שוקולד צ׳יפס', 'עוגיות שיבולת שועל': 'עוגיות שיבולת שועל', 'עוגיית חמאה': 'עוגיית חמאה', עדינות: 'עוגיות עדינות' }
+    for (const [typed, full] of Object.entries(names)) assert.equal(q.kindName('עוגיות', typed), full)
+    assert.deepEqual(Object.values(names).map((n) => q.kindLabel('עוגיות', n)), ['שוקולד', 'שוקולד צ׳יפס', 'שיבולת שועל', 'עוגיית חמאה', 'עדינות'])
+    const kinds = ['שוקולד', 'חמאה', 'טחינה'].map((n, i) => ({ ...cookies, id: `k${i}`, parentItemId: cookies.id, name: q.kindName('עוגיות', n), keywords: [], popularity: 10, reports: n === 'חמאה' ? 40 : 0 }))
+    const catalog = { categories: raw.categories.map((c) => ({ id: c.id, parentId: c.parent_id, name: c.name, order: c.sort_order })), items: [...items, ...kinds] }
+    const shown = q.stockTree(catalog).flatMap((t) => [...t.items, ...t.groups.flatMap((g) => g.items)])
+    assert.equal(shown.length, 52, 'the kinds are inside their item, not next to it')
+    assert.equal(shown.find((i) => i.id === cookies.id).reports, 40, 'reports of its kinds count for the item')
+    assert.ok(!q.popularStock(catalog, 60).some((i) => i.parentItemId), 'a kind among the common items')
+    assert.deepEqual(q.kindsByItem(catalog).get(cookies.id).map((k) => k.name)[0], 'עוגיות חמאה', 'the most reported kind first')
+    assert.equal(q.searchStock('עוגיות', catalog)[0].name, 'עוגיות')
+    assert.equal(q.searchStock('טחינה', catalog)[0].name, 'עוגיות טחינה')
+    assert.equal(q.itemPicture(kinds[0], catalog).photo, 'cookies', 'looks like a cookie, not like chocolate')
+    // its item is gone from the list: it is still there to report
+    assert.ok(q.mainItems({ ...catalog, items: kinds }).length === 3)
+  })
   stage.test('stock-pictures', 'לכל פריט וקטגוריה יש תמונה לפי השם, ופריט חדש מקבל הצעה נכונה למקום שלו', 'unit', async () => {
     const q = m.shortages
     const raw = stockSeed()
@@ -141,7 +162,7 @@ export function unitStage(root) {
     const plain = catalog.items.filter((i) => q.itemPicture(i, catalog).photo === 'box').map((i) => i.name)
     assert.deepEqual(plain, [], 'items with only the plain box:')
     assert.deepEqual(catalog.categories.filter((c) => !c.parentId && q.categoryPicture(c).photo === 'box').map((c) => c.name), [], 'categories with only the plain box:')
-    const wanted = { חלב: 'milk', 'חלב שקדים': 'almond-milk', מים: 'water', עוגיות: 'cookies', פיצות: 'pizza', 'אריזות לפיצה': 'pizza-box', 'שקיות זבל': 'bin-bags', כפפות: 'gloves', קשים: 'straws', 'קולה זירו': 'cola', 'מיץ תפוזים': 'juice', 'גלידת וניל': 'ice-cream', 'כוסות לאייסים': 'ice-cup', 'מכסים לאייסים': 'ice-lid', 'קפה נטול קפאין': 'decaf', 'כדורי שוקולד': 'chocolate-balls', 'אבקה לשוקו': 'hot-chocolate', 'שוקולד מריר': 'chocolate', 'פולי קפה': 'coffee-beans', 'שלט לדלת': 'box' }
+    const wanted = { חלב: 'milk', 'חלב שקדים': 'almond-milk', מים: 'water', עוגיות: 'cookies', פיצות: 'pizza', 'אריזות לפיצה': 'pizza-box', 'שקיות זבל': 'bin-bags', כפפות: 'gloves', קשים: 'straws', 'קולה זירו': 'cola', 'מיץ תפוזים': 'juice', 'מיץ טבעי גרופר': 'juice', 'גלידת וניל': 'ice-cream', 'כוסות לאייסים': 'ice-cup', 'מכסים לאייסים': 'ice-lid', 'קפה נטול קפאין': 'decaf', 'כדורי שוקולד': 'chocolate-balls', 'אבקה לשוקו': 'hot-chocolate', 'שוקולד מריר': 'chocolate', 'פולי קפה': 'coffee-beans', 'שלט לדלת': 'box' }
     assert.deepEqual(Object.entries(wanted).filter(([n, i]) => pic(n) !== i).map(([n, i]) => `${n}: wanted ${i}, got ${pic(n)}`), [], 'pictures:')
     // two things on the list never look the same, not even the small and large cups
     const seen = new Map()

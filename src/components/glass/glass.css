@@ -54,6 +54,9 @@
 /* latte's rose accent: a darker ink on it, so the small bold pill text ("2 בקשות") keeps a margin above AA on real pixels (4.49:1
    measured with the look's own #3a1620) */
 .native-app[data-staff-theme='latte'], [data-staff-theme='latte'] .gl-sheet { --gl-ink: #2a0f17; }
+/* A sheet is outside .native-app: on the two light looks its green and red WORDS need the dark inks too ("הסרה" measured 2.01:1,
+   QA ui.shortage-kinds, 2027-01-02) */
+:is([data-staff-theme='crema'], [data-staff-theme='latte']) .gl-sheet { --gl-ok: #15803d; --gl-ok-text: #166534; --gl-bad: #b42318; }
 /* The two light looks */
 .native-app:is([data-staff-theme='crema'], [data-staff-theme='latte']) {
   --lg-muted: color-mix(in srgb, var(--text) 86%, transparent); /* light glass needs stronger secondary text (QA ui.readable) */
@@ -167,6 +170,7 @@ button.gl-surf, a.gl-surf { border: 0; font: inherit; text-align: start; cursor:
 .gl-pill--ok { background: var(--gl-ok); color: #06240f; }
 .gl-pill--bad { background: var(--gl-bad); color: #2a0606; }
 .native-app:is([data-staff-theme='crema'], [data-staff-theme='latte']) .gl-pill--ok, .native-app:is([data-staff-theme='crema'], [data-staff-theme='latte']) .gl-pill--bad { color: #fff; }
+:is([data-staff-theme='crema'], [data-staff-theme='latte']) .gl-sheet :is(.gl-pill--ok, .gl-pill--bad) { color: #fff; }
 .gl-pill--tiny { font-size: 0.66rem; padding: 2px 7px; }
 
 /* ── chips ────────────────────────────────────────────────────────────────────────────────────────────────────────────── */

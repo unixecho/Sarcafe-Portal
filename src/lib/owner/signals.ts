@@ -32,6 +32,12 @@ export async function readDashboardSignals(branchId: string): Promise<Signal[]> 
   const signals: Signal[] = []
 
   try {
+    signals.push(...(await readHiddenBranches()))
+  } catch {
+    // Drops only this signal (e.g. before branches.public_listed exists).
+  }
+
+  try {
     const stats = await readDashboardStats(branchId)
 
     if (stats.hasUnpublishedChanges.known && stats.hasUnpublishedChanges.value === true) {
@@ -121,6 +127,27 @@ export async function readDashboardSignals(branchId: string): Promise<Signal[]> 
   }
 
   return signals.sort((a, b) => b.rank - a.rank)
+}
+
+/**
+ * A reminder that stays until it is done (owner, 2027-01-02): a branch the staff already work in, but customers cannot see yet. Shown
+ * whichever branch is chosen at the top, because nobody would choose the one that is missing. First "prepare its menu"; once a menu
+ * with items is published, "show it to customers". It goes away by itself when the branch is listed.
+ */
+async function readHiddenBranches(): Promise<Signal[]> {
+  const service = createServiceRoleClient()
+  const { data: hidden, error } = await service.from('branches').select('id, slug, name').eq('active', true).eq('public_listed', false).neq('kind', 'event')
+  if (error) throw error
+  if (!hidden?.length) return []
+  const { data: menus, error: menusError } = await service.from('menus').select('branch_id, published').in('branch_id', hidden.map((b) => b.id as string))
+  if (menusError) throw menusError
+  const ready = new Set((menus ?? []).filter((m) => ((m.published as { categories?: { items?: unknown[] }[] } | null)?.categories ?? []).some((c) => (c.items ?? []).length > 0)).map((m) => m.branch_id as string))
+  return hidden.map((b) => {
+    const name = (b.name as { he?: string } | null)?.he || (b.slug as string)
+    return ready.has(b.id as string)
+      ? { id: `branch-hidden:${b.slug}`, rank: 70, icon: '🚩', title: `התפריט של ${name} מוכן. להציג ללקוחות?`, detail: 'הלקוחות עדיין לא רואים את הסניף. מפעילים ״הסניף מוצג ללקוחות״ בניהול הסניף.', href: `/owner/branches/${b.slug}` }
+      : { id: `branch-hidden:${b.slug}`, rank: 70, icon: '🚩', title: `תזכורת: להכין תפריט ל${name}`, detail: 'הסניף מוסתר מהלקוחות עד שיהיה לו תפריט. לחצו כדי להוסיף פריטים ולפרסם.', href: `/owner/editor?branch=${b.slug}` }
+  })
 }
 
 async function readNewFeedback(branchId: string): Promise<{ count: number; latestMessage: string | null }> {

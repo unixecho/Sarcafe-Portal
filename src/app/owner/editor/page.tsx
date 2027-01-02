@@ -9,7 +9,8 @@ import { BRANCH_COOKIE, resolveCurrentBranchSlug } from '@/lib/branches/current'
 
 export const dynamic = 'force-dynamic'
 
-export default async function MenuEditorPage() {
+// `?branch=` (the dashboard's "prepare a menu for…" reminder) opens that branch, if this person may edit it; otherwise the usual one.
+export default async function MenuEditorPage({ searchParams }: { searchParams: Promise<{ branch?: string | string[] }> }) {
   const supabase = await createServerSupabaseClient()
   const {
     data: { user },
@@ -39,7 +40,8 @@ export default async function MenuEditorPage() {
   const branches = await getBranches({ includeEvents: true })
   const visibleBranches = allowedBranchSlug ? branches.filter((b) => b.slug === allowedBranchSlug) : branches
   const cookieStore = await cookies()
-  const initialBranch = resolveCurrentBranchSlug(visibleBranches, cookieStore.get(BRANCH_COOKIE)?.value)
+  const { branch: asked } = await searchParams
+  const initialBranch = visibleBranches.find((b) => b.slug === asked)?.slug ?? resolveCurrentBranchSlug(visibleBranches, cookieStore.get(BRANCH_COOKIE)?.value)
 
   return (
     <main id="main" tabIndex={-1} style={{ maxWidth: 640, margin: '0 auto', padding: '0 16px 32px' }}>

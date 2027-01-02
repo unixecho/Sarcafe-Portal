@@ -1,5 +1,6 @@
 /* Shortages, the team inbox and the app settings, on glass (docs/SARCAFE_SHORTAGES.md). Shared pieces come from glass.css. */
 .stk { display: grid; gap: 14px; }
+.stk[hidden] { display: none; }
 .stk-head { display: flex; align-items: center; gap: 10px; min-height: 48px; padding-block: 9px; padding-inline: 9px 16px; border-radius: 22px; }
 .stk-head__back { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--text); text-decoration: none; background: color-mix(in srgb, var(--text) 9%, transparent); }
 .stk-head__copy { min-width: 0; flex: 1; }
@@ -49,7 +50,8 @@
 .stk-tray small { font-size: 0.76rem; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stk-spacer { height: 84px; }
 
-.stk-sheet { display: grid; gap: 14px; padding-bottom: 6px; }
+/* taller than the screen: it scrolls inside the sheet, so its last button is always reachable */
+.stk-sheet { display: grid; align-content: start; gap: 14px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 4px 6px 6px; }
 .stk-sheet h2 { margin: 0; font-size: 1.12rem; }
 .stk-sheet p { margin: 0; font-size: 0.86rem; color: var(--text-dim); line-height: 1.5; }
 .stk-line { display: grid; gap: 9px; padding-bottom: 13px; border-bottom: 1px solid color-mix(in srgb, var(--text) 10%, transparent); }
@@ -89,6 +91,7 @@
 button.gl-surf.stk-tile { text-align: center; background-color: var(--gl-surf-strong); }
 .stk-tile strong { font-size: 0.93rem; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; text-wrap: balance; }
 button.gl-surf.stk-tile.is-on { background-color: color-mix(in srgb, var(--neon) 22%, var(--gl-surf-strong)); box-shadow: inset 0 0 0 2.5px var(--neon); }
+.stk-tile small { font-size: 0.79rem; line-height: 1.2; color: var(--text-dim); }
 .stk-tile__check { position: absolute; top: 11px; inset-inline-start: 11px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--neon); color: var(--gl-ink); }
 .stk-tile--add, .stk-cat--add { background: color-mix(in srgb, var(--bg) 78%, transparent); border: 2px dashed var(--line-strong); }
 
@@ -121,8 +124,45 @@ button.gl-surf.stk-cat { background-color: var(--gl-surf-strong); }
 .stk-namerow .stk-pic--big { width: 76px; height: 76px; }
 .stk-place { display: flex; align-items: center; gap: 9px; min-height: 58px; padding: 6px 12px; border-radius: 16px; background: var(--gl-tint); box-shadow: inset 0 0 0 1px var(--gl-edge); }
 .stk-place strong { flex: 1; min-width: 0; font-size: 0.95rem; }
+.stk-kinds { padding: 12px; border-radius: 18px; background: var(--gl-tint); box-shadow: inset 0 0 0 1px var(--gl-edge); }
+.stk-kinds small, .stk-cat--pick small { color: var(--text); } /* on tinted glass the dim colour is too faint in the light looks */
+.stk-kinds__add { display: flex; align-items: center; gap: 8px; }
+.stk-kinds__add .ki-input { flex: 1; min-width: 0; }
+.stk-kinds__add .gl-chip { flex: none; }
 .stk-more summary { min-height: 44px; display: flex; align-items: center; font-size: 0.9rem; font-weight: 600; color: var(--text-dim); cursor: pointer; }
 .stk-more[open] { display: grid; gap: 14px; }
 .stk-more .stk-field + .stk-field { margin-top: 14px; }
 .stk-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 @media (min-width: 560px) { .stk-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* ── the first-time guide (owner, 2027-01-02) ─────────────────────────────────────────────────────────────────────────── */
+.stk-guidebtn { justify-self: start; align-self: flex-start; }
+.stk-guide { display: grid; gap: 14px; padding: 4px; overflow-y: auto; color: var(--text); }
+.stk-guide__count { margin: 0; text-align: center; font-size: 0.86rem; font-weight: 600; color: var(--text-dim); }
+.stk-guide__step { display: grid; gap: 9px; text-align: center; }
+.stk-guide__step h2 { margin: 6px 0 0; font-size: 1.5rem; letter-spacing: -0.02em; line-height: 1.2; }
+.stk-guide__step h2:focus, .stk-guide__step h2:focus-visible { outline: none !important; } /* focused only so a screen reader reads the new step */
+.stk-guide__step p { margin: 0; font-size: 1.1rem; line-height: 1.5; }
+.stk-guide__step .stk-guide__more { font-size: 0.96rem; color: var(--text-dim); }
+.stk-guide__show { display: grid; align-items: center; min-height: 176px; padding: 16px 14px; border-radius: 22px; background: color-mix(in srgb, var(--text) 7%, transparent); box-sizing: border-box; }
+.stk-guide__tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.stk-guide__tile { position: relative; display: grid; align-content: start; justify-items: center; gap: 6px; padding: 6px 4px 9px; border-radius: 18px; background: var(--bg-elev); font-size: 0.88rem; line-height: 1.2; }
+.stk-guide__tile.is-on { box-shadow: inset 0 0 0 2.5px var(--neon); }
+.stk-guide__tile .stk-pic { width: 100%; height: auto; aspect-ratio: 1; }
+.stk-guide__tile em { position: absolute; top: 11px; inset-inline-start: 11px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--neon); color: var(--gl-ink); }
+.stk-guide__tap { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: color-mix(in srgb, var(--neon) 45%, transparent); border: 2px solid var(--neon); box-sizing: border-box; pointer-events: none; }
+.stk-guide__chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; }
+.stk-guide__chips .gl-chip { position: relative; min-height: 44px; }
+.stk-guide__find { display: grid; gap: 8px; }
+.stk-guide__search, .stk-guide__row { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 13px; border-radius: 15px; background: var(--bg-elev); box-sizing: border-box; }
+.stk-guide__search { border: 1.5px solid var(--line-strong); font-size: 1.1rem; font-weight: 700; }
+.stk-guide__row .stk-pic { width: 38px; height: 38px; border-radius: 11px; font-size: 1.4rem; }
+.stk-guide__bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 99px; background: var(--bg-elev); text-align: start; }
+.stk-guide__bar > span:first-child { display: grid; gap: 2px; padding-inline-start: 10px; }
+.stk-guide__bar small { display: inline-flex; align-items: center; gap: 4px; font-size: 0.82rem; color: var(--text-dim); }
+.stk-guide__send { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 99px; background: var(--neon); color: var(--gl-ink); font-size: 0.95rem; font-weight: 800; }
+/* under the words, never over them */
+.stk-guide__send .stk-guide__tap, .stk-guide__chips .stk-guide__tap { top: calc(100% + 16px); }
+.stk-guide__foot { display: flex; justify-content: center; gap: 12px; }
+.stk-guide__foot button { min-width: 96px; min-height: 46px; border: 0; background: none; color: var(--text); font: inherit; font-size: 0.98rem; font-weight: 600; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .stk-guide__tap { display: none; } }

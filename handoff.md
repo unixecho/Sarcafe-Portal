@@ -1,5 +1,26 @@
 # Sarcafe — cross-agent handoff
 
+## Claude addendum, 2027-01-02 (second): no flicker going back from a category, and kinds of an item (which cookies)
+
+- **Owner's request:** "Fix the flicker issue when you go back from the category and I need to be able to add items to subcategories like cookies so we can specify which cookies are on shortage" (with a recording from an iPhone).
+- **Flicker, cause found in the recording:** `PageTransitions` starts the page slide on every browser "back"; going back from a category changes no route, so nothing settled it: the screen froze for its 700 ms timeout, then slid the same list over itself. Now a "back" that stays on the same pathname starts no slide (root layout, so the cash register's in-page back goes through the same code; not separately tested). Second cause, found by the new test: the rebuilt list showed its photos blank for a frame, so the categories now stay on the page, hidden.
+- **Kinds:** `stock_items.parent_item_id`; API action `add_kind`; `CatalogManager` ("סוגים של …"), `ShortageReporter` ("מה בדיוק נגמר?", "הכול נגמר"). Behaviour: `docs/SARCAFE_SHORTAGES.md`. The owner adds the cookie names; none were invented.
+- **Also fixed (was live):** a shortages sheet taller than the screen did not scroll, so with many items the send button was out of reach.
+- **Migration `20270102120000_stock_item_kinds`: APPLIED to production 2027-01-02 (owner's go in chat), ledger row `20270102120000`; checked after: column, check and index there, 52 active items, RLS on, no browser access, no duplicate function names.** One nullable column, one check, one index. It must be applied BEFORE the code is live: without it the shortages screens answer 503.
+- **Tests added:** `verify:stock-sql` (kinds), unit `stock-kinds`, features `stock-kinds`, ui `category-back` (looks at every frame) and `shortage-kinds` (five looks). The readability audit now skips text the browser does not draw (a closed "more options"); the test opens it and measures it.
+- **QA:** every test run on this PC in two parallel halves: dashboard 63/63 (static, checks, unit) and kiosk 13/13 (1 skipped: no javac) + 24/24; live 90/95, with the Friday/Saturday/Sunday replays. The five failures: `ui.carousel` (reviewed: fails only on this PC, component unchanged, passes on GitHub) and `ui.shortage-kinds` with its three replays, a real finding that was already live: green and red words in a sheet used the dark look's colours in crema and latte (2.01:1). Fixed in `glass.css`, and the test passes now with its replays. Since that run only `glass.css` and that test changed; the screens it touches were re-run, the full suite was not (GitHub runs it on push). `tsc` clean. Not verified: real phones, a real iPhone in particular for the flicker.
+- **State:** committed together with the entry below and pushed to `main` on the owner's go (2027-01-02). Next step: read the deploy state and GitHub's QA run; the owner's phone checklist (in chat).
+
+## Claude addendum, 2027-01-02: first-time guide for reporting, and a reminder to set up תלמי אלעזר
+
+- **Owner's answers (confirmed):** גרופר is a company that makes organic juices, not grapefruit; תלמי אלעזר has no menu, so it stays hidden from customers, and the owner has to set it up. Asked for: a reminder flag for the owner, and a first-time tutorial on how to report shortages ("customers" read as the employees: customers have no access to reporting).
+- **Juice item:** already correct in production (read-only check): it was renamed in the live list on 2027-01-01 to "מיץ טבעי גרופר". The seed migration still says grapefruit and is not edited (applied); it never overwrites an existing row.
+- **Guide** (`ShortageGuide.tsx`, `src/lib/stock/guide.ts`): once per person per phone on `/staff/shortages`, and from "איך מדווחים?". The join tour's shortages slide now describes the picture tiles.
+- **Owner's flag** (`readHiddenBranches` in `src/lib/owner/signals.ts`): stays on the owner's home until the branch is listed; `/owner/editor?branch=<slug>` opens the editor on that branch (only one the person may edit).
+- **No migration.** Tests: ui `shortage-guide`; `branch-listed` also covers the flag. The QA browser marks the guide as seen unless a test asks for it (`guide: true`).
+- **QA:** every test run, in two halves: dashboard 62/62 (static, checks, unit) and 91/92 (live, with the Friday/Saturday/Sunday replays), kiosk 13/13 (1 skipped: no javac) and 24/24. The one failure is `ui.carousel`, reviewed: it fails only on this PC (passed on GitHub for d90f536) and that component was not changed. After the first half ran, only CSS and two test files changed; `tsc` is clean. Not verified: real phones.
+- **State:** shipped with the entry above (2027-01-02).
+
 ## Claude addendum, 2027-01-01 (second): shortages for non-technical people, and an alert on every report
 
 - **Owner's requests:** "make the categories and the subcategories and the items intuitive for people who are no tech or low tech … easy to manage", then "whenever something is reported as חסר … send a notification to the developer and the owner or the manager of that branch", then "Use real images please and then commit for me to test live".
@@ -11,7 +32,7 @@
 - **Tests added:** unit `stock-pictures`; features `stock-alerts` (and `stock-flow` changed: a repeat now alerts, on the owner's request); ui `shortage-tiles`, `catalog-simple`. `stock-pictures` also checks that no two listed items share a photo, and that every photo exists, is a small WebP and has a recorded source. The readability audit (`qa/live/contrast.mjs`) now skips a line that hidden overflow cuts off completely (it had measured an invisible third line; the visible text is still measured).
 - **QA:** every test run on the final code (photos included), in two simultaneous halves: dashboard 62/62 (static, checks, unit) and 90/91 (live, with the Friday/Saturday/Sunday replays), kiosk 13/13 (1 skipped: no javac) and 24/24. The one failure is `ui.carousel`, explicitly reviewed: it fails only on this PC and that component was not changed; read it on GitHub after the push. Also fixed, live since 3a41596: React #418 on `/staff/shortages` when "לפני X דק׳" ticks between server and phone (test `ui.minute-apart`). Not verified: real phones, real alerts.
 - **State:** committed on `claude/staff-shortages` and pushed to `main` on the owner's go (2027-01-01). No migration. The deploy state and GitHub's QA run were read after the push and reported in chat.
-- **Next step:** the owner's phone checklist; then the two open questions in the entry below.
+- **Next step:** the owner's phone checklist. (The two open questions were answered 2027-01-02, entry above.) GitHub QA for d90f536: dashboard 160/160, kiosk 38/38, the carousel included.
 
 ## Claude addendum, 2027-01-01: the staff app revamp (חוסרים, requests, owner's switches, third branch) and the first iOS/Android shell — pushed to `main` (3a41596) and LIVE
 

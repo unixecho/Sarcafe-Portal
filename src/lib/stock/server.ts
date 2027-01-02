@@ -41,12 +41,12 @@ export async function stockBranchFor(me: StaffIdentity, slug: string, use: 'repo
 export async function loadCatalog(service: Service): Promise<StockCatalog> {
   const [categories, items] = await Promise.all([
     service.from('stock_categories').select('id, parent_id, name, sort_order').eq('active', true).order('sort_order').limit(300),
-    service.from('stock_items').select('id, category_id, name, keywords, sort_order, popularity, report_count').eq('active', true).order('sort_order').limit(1000),
+    service.from('stock_items').select('id, category_id, parent_item_id, name, keywords, sort_order, popularity, report_count').eq('active', true).order('sort_order').limit(1000),
   ])
   if (categories.error || items.error) throw unavailable()
   return {
     categories: (categories.data ?? []).map((c) => ({ id: c.id as string, parentId: (c.parent_id as string | null) ?? null, name: c.name as string, order: c.sort_order as number })),
-    items: (items.data ?? []).map((i) => ({ id: i.id as string, categoryId: i.category_id as string, name: i.name as string, keywords: (i.keywords as string[] | null) ?? [], order: i.sort_order as number, popularity: i.popularity as number, reports: (i.report_count as number | null) ?? 0 })),
+    items: (items.data ?? []).map((i) => ({ id: i.id as string, categoryId: i.category_id as string, parentItemId: (i.parent_item_id as string | null) ?? null, name: i.name as string, keywords: (i.keywords as string[] | null) ?? [], order: i.sort_order as number, popularity: i.popularity as number, reports: (i.report_count as number | null) ?? 0 })),
   }
 }
 

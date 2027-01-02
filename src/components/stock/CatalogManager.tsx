@@ -1,13 +1,13 @@
 'use client'
 
-import { useEffect, useId, useMemo, useState } from 'react'
-import { ArrowLeft, ArrowRight, Pencil, Plus, Search, Trash2, Undo2 } from 'lucide-react'
+import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react'
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2, Undo2 } from 'lucide-react'
 import SheetShell from '@/components/SheetShell'
 import Seg from '@/components/glass/Seg'
 import { glassToast } from '@/components/glass/toast'
 import { norm } from '@/lib/text/fold'
 import { categoryPicture, guessPlace, itemPicture } from '@/lib/stock/picture'
-import { searchStock, stockTree, type StockCatalog, type StockCategory, type StockItem } from '@/lib/stock/search'
+import { MAX_NAME, kindLabel, kindsByItem, searchStock, stockTree, type StockCatalog, type StockCategory, type StockItem } from '@/lib/stock/search'
 import { api, messageOf } from './api'
 import { CategoryHead, CategoryTile, ItemTile, Pic, useOpenCategory } from './tiles'
 import './stock.css'
@@ -16,6 +16,7 @@ import './stock.css'
 // 2027-01-01: "intuitive for people who are no tech or low tech"): the same pictures in the same places. To add: one big button, type
 // the name, and the place is already suggested. To change or remove: tap the item. Removing an item can be undone. One list for every
 // branch. Rare settings (search words, how common) are folded away. In words for people: a sub-category is a "קבוצה".
+// An item can have kinds ("עוגיות" → chocolate, butter…): they are added one after the other in the item's own sheet.
 
 type Tree = ReturnType<typeof stockTree>
 type Sheet = { kind: 'add'; categoryId: string | null } | { kind: 'item'; item: StockItem } | { kind: 'category'; category: StockCategory } | { kind: 'new'; parent: StockCategory | null } | null
@@ -33,6 +34,7 @@ export default function CatalogManager({ initial }: { initial: StockCatalog }) {
   const [removed, setRemoved] = useState<StockItem | null>(null)
   const { openId, openCategory, closeCategory } = useOpenCategory()
   const tree = useMemo(() => stockTree(catalog), [catalog])
+  const kinds = useMemo(() => kindsByItem(catalog), [catalog])
   const found = useMemo(() => (q.trim() ? searchStock(q, catalog, 21) : null), [q, catalog])
   const shown = tree.find((t) => t.category.id === openId)
   const title = `${uid}-title`
@@ -61,7 +63,8 @@ export default function CatalogManager({ initial }: { initial: StockCatalog }) {
   }
   // Adding the same name again brings the removed item back with everything it knew.
   async function bringBack(item: StockItem) {
-    if (await act({ action: 'add_item', categoryId: item.categoryId, name: item.name }, `${item.name}: חזר לרשימה`)) setRemoved(null)
+    const again = item.parentItemId ? { action: 'add_kind', itemId: item.parentItemId, name: item.name } : { action: 'add_item', categoryId: item.categoryId, name: item.name }
+    if (await act(again, `${item.name}: חזר לרשימה`)) setRemoved(null)
   }
   async function move(category: StockCategory, by: -1 | 1) {
     const next = await act({ action: 'move_category', id: category.id, by }, '')
@@ -70,7 +73,7 @@ export default function CatalogManager({ initial }: { initial: StockCatalog }) {
     glassToast(`${category.name}: מקום ${row.findIndex((c) => c.id === category.id) + 1} מתוך ${row.length}`, 'ok')
   }
 
-  const tile = (item: StockItem) => <ItemTile key={item.id} picture={itemPicture(item, catalog)} name={item.name} onClick={() => setSheet({ kind: 'item', item })} />
+  const tile = (item: StockItem) => <ItemTile key={item.id} picture={itemPicture(item, catalog)} name={item.name} note={kindsNote(kinds.get(item.id)?.length ?? 0)} onClick={() => setSheet({ kind: 'item', item })} />
   const addTile = (categoryId: string, name: string) => (
     <button type="button" className="stk-tile stk-tile--add" aria-label={`הוספת פריט ל${name}`} onClick={() => setSheet({ kind: 'add', categoryId })}><Plus size={28} aria-hidden="true" /><strong>הוספה</strong></button>
   )
@@ -103,7 +106,8 @@ export default function CatalogManager({ initial }: { initial: StockCatalog }) {
           ))}
           <button type="button" className="gl-chip gl-chip--soft stk-newgroup" onClick={() => setSheet({ kind: 'new', parent: shown.category })}><Plus size={17} aria-hidden="true" />קבוצה חדשה ב{shown.category.name}</button>
         </>
-      ) : (
+      ) : null}
+      <div className="stk" hidden={Boolean(found || shown)}>
         <section className="stk-group" aria-labelledby={`${uid}-cats`}>
           <h2 id={`${uid}-cats`} className="gl-label">לחצו על קטגוריה כדי לראות מה יש בה</h2>
           <div className="stk-catgrid">
@@ -111,7 +115,7 @@ export default function CatalogManager({ initial }: { initial: StockCatalog }) {
             <button type="button" className="stk-cat stk-cat--add" onClick={() => setSheet({ kind: 'new', parent: null })}><Plus size={26} aria-hidden="true" /><span className="stk-cat__copy"><strong>קטגוריה חדשה</strong></span></button>
           </div>
         </section>
-      )}
+      </div>
 
       {removed && (
         <div className="gl-savebar" role="status">
@@ -124,8 +128,15 @@ export default function CatalogManager({ initial }: { initial: StockCatalog }) {
         {sheet?.kind === 'add' && <AddItem id={title} catalog={catalog} tree={tree} at={sheet.categoryId} busy={busy}
           onOpenItem={(item) => setSheet({ kind: 'item', item })}
           onAdd={async (name, categoryId) => { if (await act({ action: 'add_item', categoryId, name }, `${name}: נוסף. העובדים כבר יכולים לדווח עליו`)) { setSheet(null); setQ('') } }} />}
-        {sheet?.kind === 'item' && <EditItem key={sheet.item.id} id={title} item={sheet.item} catalog={catalog} tree={tree} busy={busy}
-          onSave={async (v) => { if (await act({ action: 'edit_item', id: sheet.item.id, ...v }, `${v.name}: נשמר`)) setSheet(null) }}
+        {sheet?.kind === 'item' && <EditItem key={sheet.item.id} id={title} item={sheet.item} kinds={kinds.get(sheet.item.id) ?? []} catalog={catalog} tree={tree} busy={busy}
+          onOpenItem={(item) => setSheet({ kind: 'item', item })}
+          onAddKind={async (name) => (await act({ action: 'add_kind', itemId: sheet.item.id, name }, `${name}: נוסף. אפשר להוסיף עוד`)) !== null}
+          onSave={async (v) => {
+            const next = await act({ action: 'edit_item', id: sheet.item.id, ...v }, `${v.name}: נשמר`)
+            if (!next) return
+            const main = next.items.find((i) => i.id === sheet.item.parentItemId) // a kind goes back to its item
+            setSheet(main ? { kind: 'item', item: main } : null)
+          }}
           onRemove={() => void remove(sheet.item)} />}
         {sheet?.kind === 'category' && <EditCategory key={sheet.category.id} id={title} category={sheet.category} items={countOfCategory(tree, sheet.category.id)} busy={busy}
           onMove={(by) => void move(sheet.category, by)}
@@ -146,6 +157,7 @@ export default function CatalogManager({ initial }: { initial: StockCatalog }) {
   )
 }
 
+const kindsNote = (n: number) => (n ? <small>{n === 1 ? 'סוג אחד' : `${n} סוגים`}</small> : undefined)
 const countOfCategory = (tree: Tree, id: string) => {
   const top = tree.find((t) => t.category.id === id)
   return top ? top.items.length + top.groups.reduce((n, g) => n + g.items.length, 0) : tree.flatMap((t) => t.groups).find((g) => g.category.id === id)?.items.length ?? 0
@@ -215,27 +227,51 @@ function AddItem({ id, catalog, tree, at, busy, onAdd, onOpenItem }: { id: strin
   )
 }
 
-function EditItem({ id, item, catalog, tree, busy, onSave, onRemove }: { id: string; item: StockItem; catalog: StockCatalog; tree: Tree; busy: boolean; onSave: (v: { name: string; categoryId: string; keywords: string[]; popularity: number }) => void; onRemove: () => void }) {
+/** The item's kinds, and one line to add the next: type, Enter, type, Enter. */
+function Kinds({ item, kinds, busy, onAdd, onOpen }: { item: StockItem; kinds: StockItem[]; busy: boolean; onAdd: (name: string) => Promise<boolean>; onOpen: (kind: StockItem) => void }) {
+  const [name, setName] = useState('')
+  const clean = name.trim()
+  // emptied at once, for the next name; what was refused comes back unless something else was typed meanwhile
+  const add = async () => { if (!clean || busy) return; setName(''); if (!(await onAdd(clean))) setName((now) => now || clean) }
+  // inside the item's own form: Enter adds the kind, it does not save and close the item
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') { e.preventDefault(); void add() } }
+  return (
+    <div className="stk-field stk-kinds" role="group" aria-label={`סוגים של ${item.name}`}>
+      <span>סוגים של {item.name}</span>
+      <small>{kinds.length ? 'העובדים בוחרים מהם מה בדיוק נגמר. לחיצה על סוג: שינוי או הסרה.' : 'יש כמה סוגים? הוסיפו אותם כאן אחד אחד, והעובדים יבחרו מה בדיוק נגמר.'}</small>
+      {kinds.length > 0 && <div className="stk-branches">{kinds.map((k) => <button key={k.id} type="button" className="gl-chip" disabled={busy} onClick={() => onOpen(k)}>{kindLabel(item.name, k.name)}<ChevronLeft size={15} aria-hidden="true" /></button>)}</div>}
+      <div className="stk-kinds__add">
+        <input className="ki-input" value={name} maxLength={Math.max(10, MAX_NAME - item.name.length - 1)} onChange={(e) => setName(e.target.value)} onKeyDown={onKeyDown} placeholder="למשל: שוקולד" aria-label={`סוג חדש של ${item.name}`} autoComplete="off" enterKeyHint="done" />
+        <button type="button" className="gl-chip" aria-label="הוספת הסוג" disabled={busy || !clean} onClick={() => void add()}><Plus size={17} aria-hidden="true" />הוספה</button>
+      </div>
+    </div>
+  )
+}
+
+function EditItem({ id, item, kinds, catalog, tree, busy, onSave, onRemove, onAddKind, onOpenItem }: { id: string; item: StockItem; kinds: StockItem[]; catalog: StockCatalog; tree: Tree; busy: boolean; onAddKind: (name: string) => Promise<boolean>; onOpenItem: (item: StockItem) => void; onSave: (v: { name: string; categoryId: string; keywords: string[]; popularity: number }) => void; onRemove: () => void }) {
   const [name, setName] = useState(item.name)
   const [words, setWords] = useState(item.keywords.join(', '))
   const [categoryId, setCategoryId] = useState(item.categoryId)
+  const main = catalog.items.find((i) => i.id === item.parentItemId) // this one is a kind of…
   const [common, setCommon] = useState(commonOf(item.popularity))
   const popularity = common === commonOf(item.popularity) ? item.popularity : COMMON.find((c) => c.value === common)!.at
   return (
     <form className="stk-sheet" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave({ name: name.trim(), categoryId, keywords: words.split(',').map((w) => w.trim()).filter(Boolean).slice(0, 12), popularity }) }}>
+      {main && <button type="button" className="stk-open__back press" onClick={() => onOpenItem(main)}><ChevronRight size={20} aria-hidden="true" />חזרה ל{main.name}</button>}
       <h2 id={id}>{item.name}</h2>
       <div className="stk-namerow">
         <Pic big of={itemPicture({ ...item, name, categoryId }, catalog)} />
         <label className="stk-field">שם<input className="ki-input" value={name} maxLength={60} required onChange={(e) => setName(e.target.value)} /></label>
       </div>
-      <Place tree={tree} value={categoryId} onChange={setCategoryId} />
+      {!main && <Kinds item={item} kinds={kinds} busy={busy} onAdd={onAddKind} onOpen={onOpenItem} />}
+      {!main && <Place tree={tree} value={categoryId} onChange={setCategoryId} />}
       <details className="stk-more">
         <summary>אפשרויות נוספות</summary>
         <label className="stk-field">עוד מילים לחיפוש<input className="ki-input" value={words} maxLength={300} onChange={(e) => setWords(e.target.value)} placeholder="למשל: קולה, פחית" /><small>איך עוד קוראים לו, עם פסיקים בין המילים</small></label>
         <div className="stk-field"><span>כמה הוא נפוץ</span><Seg fill label="כמה הפריט נפוץ" value={common} onChange={setCommon} items={COMMON.map(({ value, label }) => ({ value, label }))} /><small>פריט נפוץ מופיע ראשון. מה שמדווחים עליו הרבה עולה לבד.</small></div>
       </details>
       <button type="submit" className="stk-send stk-send--wide press" disabled={busy}>{busy ? 'שומר…' : 'שמירה'}</button>
-      <button type="button" className="stk-danger" disabled={busy} onClick={onRemove}><Trash2 size={17} aria-hidden="true" />הסרה מהרשימה</button>
+      <button type="button" className="stk-danger" disabled={busy} onClick={onRemove}><Trash2 size={17} aria-hidden="true" />{kinds.length ? 'הסרה מהרשימה, עם כל הסוגים' : 'הסרה מהרשימה'}</button>
     </form>
   )
 }

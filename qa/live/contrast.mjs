@@ -1,7 +1,8 @@
 // Readability audit: every piece of text on screen against the real pixels behind it (photo, glass, blur included).
 // The text is hidden, the screen is captured, and each text's colour is compared with the worst 10% of the pixels behind it.
 // WCAG AA: 4.5:1, or 3:1 for large text. Text under the dock's fade or under an open menu is not "being read" and is skipped;
-// nor is a line that a box with hidden overflow cuts off completely (the third line of a two-line hint, 2027-01-01).
+// nor is a line that a box with hidden overflow cuts off completely (the third line of a two-line hint, 2027-01-01),
+// nor what the browser does not draw at all (the inside of a closed "more options", 2027-01-02: a test opens it to measure it).
 
 const GATHER = () => {
   const out = []
@@ -15,7 +16,7 @@ const GATHER = () => {
     const el = n.parentElement
     if (!el || el.closest('[hidden], script, style, .sr-only, title, noscript, [aria-hidden="true"] svg')) continue
     const cs = getComputedStyle(el)
-    if (cs.visibility === 'hidden' || cs.display === 'none') continue
+    if (cs.visibility === 'hidden' || cs.display === 'none' || el.checkVisibility?.() === false) continue
     let op = 1
     for (let e = el; e && e !== document.documentElement; e = e.parentElement) op *= Number(getComputedStyle(e).opacity)
     // rgb()/rgba() are 0-255; colour-mix() results come back as color(srgb r g b / a) with channels 0-1.
